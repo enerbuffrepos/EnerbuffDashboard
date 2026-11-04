@@ -1,0 +1,321 @@
+<div class="page-heading">
+  <div>
+    <div class="eyebrow"><span class="eyebrow-line"></span>YOUR ENERGY NETWORK</div>
+    <h1>Your network, at a glance<span class="gold-text">.</span></h1>
+    <p>A little clarity. A lot of possibility. Here’s what’s happening across Enerbuff.</p>
+  </div>
+  <div class="heading-actions">
+    <label class="select-button"
+      ><eb-icon name="calendar" /><select
+        aria-label="Chart date range"
+        [value]="period()"
+        (change)="period.set($any($event.target).value)"
+      >
+        <option value="7">Last 7 days</option>
+        <option value="30">Last 30 days</option>
+        <option value="90">Last 90 days</option>
+      </select></label
+    ><button class="button secondary export-button" (click)="export()">
+      <eb-icon name="download" />Export overview
+    </button>
+  </div>
+</div>
+<div class="preview-banner">
+  <span
+    ><eb-icon name="info" /><strong>Your connected network.</strong> Updates every 15 seconds. Login
+    history is recorded from
+    {{ store.loginTrackingStartedAt() | date: 'dd MMM yyyy' : '+0530' }}.</span
+  ><span class="preview-chip"><i></i> BACKEND DATA</span>
+</div>
+<section class="metric-grid" aria-label="Network summary">
+  <a routerLink="/organizations" class="metric-card"
+    ><div class="metric-top">
+      <span class="metric-icon blue"><eb-icon name="building" /></span><eb-icon name="arrow" />
+    </div>
+    <span class="metric-label">Total organizations</span>
+    <div class="metric-number">
+      {{ store.organizations().length.toString().padStart(2, '0')
+      }}<span class="metric-note positive">{{ approved() }} approved</span>
+    </div>
+    <div class="metric-bottom">
+      <span>Growing a connected network</span
+      ><svg viewBox="0 0 90 27" aria-hidden="true">
+        <path d="M1 25 12 20 21 22 33 13 44 16 55 9 65 12 77 4 89 2" />
+      </svg></div
+  ></a>
+  <a routerLink="/users" class="metric-card"
+    ><div class="metric-top">
+      <span class="metric-icon teal"><eb-icon name="users" /></span><eb-icon name="arrow" />
+    </div>
+    <span class="metric-label">Registered users</span>
+    <div class="metric-number">
+      {{ store.summary().uniqueUsers
+      }}<span class="metric-note positive"
+        >Across {{ store.organizations().length }} organizations</span
+      >
+    </div>
+    <div class="metric-bottom">
+      <span>People powering the change</span
+      ><svg viewBox="0 0 90 27" aria-hidden="true">
+        <path d="M1 25 12 23 21 17 33 21 44 13 55 15 65 7 77 10 89 2" />
+      </svg></div
+  ></a>
+  <a routerLink="/approvals" class="metric-card attention-metric"
+    ><div class="metric-top">
+      <span class="metric-icon gold"><eb-icon name="shield" /></span><eb-icon name="arrow" />
+    </div>
+    <span class="metric-label">Pending approvals</span>
+    <div class="metric-number">
+      {{ store.pending().length.toString().padStart(2, '0')
+      }}<span class="metric-note warning">Needs your review</span>
+    </div>
+    <div class="metric-bottom">
+      <span>Let’s get them connected</span
+      ><span class="metric-link">Review requests <eb-icon name="chevron" /></span></div
+  ></a>
+  <a routerLink="/organizations" class="metric-card"
+    ><div class="metric-top">
+      <span class="metric-icon teal"><eb-icon name="bolt" /></span><eb-icon name="arrow" />
+    </div>
+    <span class="metric-label">Flexible capacity</span>
+    <div class="metric-number">
+      {{ (store.capacity() / 1000).toFixed(2) }}<span class="metric-unit">MW</span>
+    </div>
+    <div class="metric-bottom">
+      <span>Selected load across the network</span
+      ><svg viewBox="0 0 90 27" aria-hidden="true">
+        <path d="M1 23 12 23 21 18 33 20 44 11 55 14 65 7 77 8 89 1" />
+      </svg></div
+  ></a>
+</section>
+<div class="overview-middle">
+  <section class="panel activity-chart">
+    <div class="panel-heading">
+      <div>
+        <h2>Platform activity</h2>
+        <p>Every connection is a step forward.</p>
+      </div>
+      <span class="subtle-label">APPLICATION ACTIVITY</span>
+    </div>
+    <div class="chart-summary">
+      <div>
+        <span class="legend-dot teal-dot"></span><span>Successful logins</span
+        ><strong>{{ sum(logins()) }}</strong>
+      </div>
+      <div>
+        <span class="legend-dot gold-dot"></span><span>Registrations</span
+        ><strong>{{ sum(registrations()) }}</strong>
+      </div>
+      <label class="chart-series"
+        ><select
+          aria-label="Chart series"
+          [value]="series()"
+          (change)="series.set($any($event.target).value)"
+        >
+          <option value="both">Both series</option>
+          <option value="logins">Logins only</option>
+          <option value="registrations">Registrations only</option>
+        </select></label
+      >
+    </div>
+    <div class="chart-wrap">
+      <svg
+        class="main-chart"
+        viewBox="0 0 610 250"
+        role="img"
+        [attr.aria-label]="
+          'Recorded application activity over the last ' +
+          period() +
+          ' days. ' +
+          sum(logins()) +
+          ' successful logins and ' +
+          sum(registrations()) +
+          ' registrations.'
+        "
+      >
+        <defs>
+          <linearGradient id="login-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#008f82" stop-opacity=".16" />
+            <stop offset="100%" stop-color="#008f82" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        @for (tick of tickValues(); track $index) {
+          <line
+            x1="50"
+            x2="582"
+            [attr.y1]="32 + $index * 44"
+            [attr.y2]="32 + $index * 44"
+            class="chart-grid"
+          />
+          <text x="35" [attr.y]="36 + $index * 44" text-anchor="end">{{ tick }}</text>
+        }
+        @if (series() !== 'registrations') {
+          <polygon [attr.points]="area(logins())" fill="url(#login-fill)" />
+          <polyline [attr.points]="points(logins())" class="login-line" />
+          @for (value of logins(); track $index) {
+            <circle
+              [attr.cx]="x($index)"
+              [attr.cy]="208 - (value / maximum()) * 176"
+              r="4"
+              class="login-point"
+            >
+              <title>{{ labels()[$index] }}: {{ value }} logins</title>
+            </circle>
+          }
+        }
+        @if (series() !== 'logins') {
+          <polyline [attr.points]="points(registrations())" class="registration-line" />
+          @for (value of registrations(); track $index) {
+            <circle
+              [attr.cx]="x($index)"
+              [attr.cy]="208 - (value / maximum()) * 176"
+              r="3.5"
+              class="registration-point"
+            >
+              <title>{{ labels()[$index] }}: {{ value }} registrations</title>
+            </circle>
+          }
+        }
+        @for (label of labels(); track $index) {
+          <text [attr.x]="x($index)" y="237" text-anchor="middle">{{ label }}</text>
+        }
+      </svg>
+    </div>
+    <div class="chart-footer">
+      <span
+        ><i></i> Latest update
+        {{ store.generatedAt() | date: 'dd MMM, hh:mm a' : '+0530' }} IST</span
+      ><a routerLink="/activity">Explore activity <eb-icon name="arrow" /></a>
+    </div>
+  </section>
+  <section class="panel attention-panel">
+    <div class="panel-heading">
+      <div>
+        <h2>Needs your attention</h2>
+        <p>A few things to keep moving.</p>
+      </div>
+      <span class="count-box">{{ store.pending().length }}</span>
+    </div>
+    <div class="approval-preview">
+      @for (request of store.pending().slice(0, 3); track request.id) {
+        <a routerLink="/approvals"
+          ><span [class]="'avatar ' + store.organization(request.organizationId).color">{{
+            store.organization(request.organizationId).initials
+          }}</span
+          ><span class="request-info"
+            ><strong>{{ store.organization(request.organizationId).name }}</strong
+            ><span>{{
+              request.type === 'Organization' ? 'Organization approval' : 'Member access request'
+            }}</span
+            ><small>{{ request.requested }}</small></span
+          ><eb-icon name="chevron"
+        /></a>
+      } @empty {
+        <div class="empty-state compact">
+          <eb-icon name="check" /><strong>You’re all caught up</strong>
+          <p>No pending requests.</p>
+        </div>
+      }
+    </div>
+    <a routerLink="/approvals" class="button secondary full"
+      >View all requests <eb-icon name="arrow"
+    /></a>
+  </section>
+</div>
+<div class="overview-bottom">
+  <section class="panel recent-panel">
+    <div class="panel-heading">
+      <div>
+        <h2>Recent memberships</h2>
+        <p>The latest organization membership registrations.</p>
+      </div>
+      <a routerLink="/users" class="text-link">View all users <eb-icon name="chevron" /></a>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>USER</th>
+            <th>ORGANIZATION</th>
+            <th>ROLE</th>
+            <th>STATUS</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (user of recent(); track user.id) {
+            <tr>
+              <td>
+                <span class="person-cell"
+                  ><span class="avatar small">{{ user.initials }}</span
+                  ><span
+                    ><strong>{{ user.name }}</strong
+                    ><small>{{ user.joined | date: 'dd MMM yyyy' }}</small></span
+                  ></span
+                >
+              </td>
+              <td>
+                <button
+                  class="table-link"
+                  (click)="store.selectedOrganization.set(store.organization(user.organizationId))"
+                >
+                  {{ store.organization(user.organizationId).name }}
+                </button>
+              </td>
+              <td>
+                <span class="role-label">{{ user.role }}</span>
+              </td>
+              <td>
+                <span [class]="'status-pill ' + user.status.toLowerCase()">{{ user.status }}</span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="table-footnote">
+      <span
+        >{{ store.summary().uniqueUsers }} unique registered users across
+        {{ store.organizations().length }} organizations</span
+      ><span class="tiny-pill">{{ store.error() ? 'REFRESH FAILED' : 'BACKEND DATA' }}</span>
+    </div>
+  </section>
+  <section class="panel setup-panel">
+    <div class="panel-heading">
+      <div>
+        <h2>Ready for flexibility</h2>
+        <p>Facility setup completion</p>
+      </div>
+      <span class="metric-icon gold small-icon"><eb-icon name="leaf" /></span>
+    </div>
+    <div class="setup-ring">
+      <svg viewBox="0 0 160 160" aria-hidden="true">
+        <circle cx="80" cy="80" r="65" class="ring-track" />
+        <circle
+          cx="80"
+          cy="80"
+          r="65"
+          class="ring-progress"
+          [attr.stroke-dasharray]="(completion() / 100) * 408.4 + ' 408.4'"
+        />
+      </svg>
+      <div>
+        <strong>{{ completion() }}<span>%</span></strong
+        ><small>setup complete</small>
+      </div>
+    </div>
+    <div class="setup-legend">
+      <span
+        ><i class="teal-dot"></i>Ready to participate<strong>{{ completed() }}</strong></span
+      ><span
+        ><i class="gold-dot"></i>Setup in progress<strong>{{ inProgress() }}</strong></span
+      ><span
+        ><i class="gray-dot"></i>Not yet approved<strong>{{
+          store.organizations().length - approved()
+        }}</strong></span
+      >
+    </div>
+    <a routerLink="/organizations" class="text-link"
+      >Explore organizations <eb-icon name="arrow"
+    /></a>
+  </section>
+</div>

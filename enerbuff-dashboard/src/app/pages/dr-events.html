@@ -1,0 +1,510 @@
+<div class="page-heading">
+  <div>
+    <div class="eyebrow"><span class="eyebrow-line"></span>ENERBUFF OPERATIONS</div>
+    <h1>DR Events<span class="gold-text">.</span></h1>
+    <p>Trigger demand response events and track every organization response.</p>
+  </div>
+</div>
+<nav class="dr-tabs" aria-label="DR event views">
+  <button
+    [class.active]="view() === 'trigger'"
+    [attr.aria-pressed]="view() === 'trigger'"
+    (click)="view.set('trigger')"
+  >
+    {{ editingEvent() ? 'Edit event' : 'Trigger event' }}
+  </button>
+  <button
+    [class.active]="view() === 'history'"
+    [attr.aria-pressed]="view() === 'history'"
+    (click)="showHistory()"
+  >
+    Event history
+  </button>
+</nav>
+@if (success()) {
+  <p class="event-success" role="status">{{ success() }}</p>
+}
+@if (view() === 'trigger') {
+  @if (editingEvent()) {
+    <div class="selection-bar">
+      <span
+        >Editing a future event. Target organizations stay unchanged. Changing the schedule requires
+        organizations to confirm again.</span
+      ><button class="button secondary" [disabled]="store.mutating()" (click)="cancelEdit()">
+        Cancel edit
+      </button>
+    </div>
+  }
+  <section class="mini-metrics" aria-label="Event selection summary">
+    <div>
+      <span class="metric-icon blue"><eb-icon name="building" /></span
+      ><span
+        ><small>Registered organizations</small
+        ><strong>{{ store.organizations().length }}</strong></span
+      >
+    </div>
+    <div>
+      <span class="metric-icon gold"><eb-icon name="check" /></span
+      ><span
+        ><small>Selected organizations</small><strong>{{ selected().length }}</strong></span
+      >
+    </div>
+    <div>
+      <span class="metric-icon teal"><eb-icon name="bolt" /></span
+      ><span
+        ><small>Selected flexible load</small
+        ><strong>{{ capacity().toFixed(0) }} <em>kW</em></strong></span
+      >
+    </div>
+  </section>
+  <section class="panel directory-panel" aria-label="DR event organizations">
+    <div class="directory-toolbar">
+      <h2>
+        Registered organizations <span class="mini-count">{{ filtered().length }}</span>
+      </h2>
+      <div class="table-filters">
+        <label class="input-search"
+          ><eb-icon name="search" /><input
+            aria-label="Search organizations"
+            placeholder="Search organizations…"
+            [value]="query()"
+            (input)="query.set($any($event.target).value); page.set(1)"
+        /></label>
+        <label class="select-button filter-select"
+          ><eb-icon name="filter" /><select
+            aria-label="Filter organization status"
+            [value]="status()"
+            (change)="status.set($any($event.target).value); page.set(1)"
+          >
+            <option>All</option>
+            <option>Approved</option>
+            <option>Pending</option>
+            <option>Rejected</option>
+          </select></label
+        >
+      </div>
+    </div>
+    <div class="selection-bar">
+      <span
+        >{{ selected().length }} selected across all pages · Select all applies to all filtered
+        approved organizations.</span
+      >
+      <button
+        class="text-button"
+        [disabled]="!selectedIds().size || store.mutating() || !!editingEvent()"
+        (click)="clearSelection()"
+      >
+        Clear selection
+      </button>
+    </div>
+    <div class="table-scroll">
+      <table class="directory-table">
+        <thead>
+          <tr>
+            <th>
+              <input
+                type="checkbox"
+                aria-label="Select all filtered approved organizations"
+                [checked]="allSelected()"
+                [indeterminate]="someSelected()"
+                [disabled]="!selectable().length || store.mutating() || !!editingEvent()"
+                (change)="toggleAll($any($event.target).checked)"
+              />
+            </th>
+            <th>ORGANIZATION</th>
+            <th>FLEXIBLE LOAD</th>
+            <th>STATUS</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (org of rows(); track org.id) {
+            <tr [class.selected-row]="org.status === 'Approved' && selectedIds().has(org.id)">
+              <td>
+                <input
+                  type="checkbox"
+                  [attr.aria-label]="'Select ' + org.name"
+                  [checked]="org.status === 'Approved' && selectedIds().has(org.id)"
+                  [disabled]="org.status !== 'Approved' || store.mutating() || !!editingEvent()"
+                  (change)="toggle(org.id, $any($event.target).checked)"
+                />
+              </td>
+              <td>
+                <span class="person-cell"
+                  ><span [class]="'avatar ' + org.color">{{ org.initials }}</span
+                  ><span
+                    ><button
+                      class="table-link strong"
+                      (click)="store.selectedOrganization.set(org)"
+                    >
+                      {{ org.name }}</button
+                    ><small>{{ org.consumer }}</small></span
+                  ></span
+                >
+              </td>
+              <td>
+                <strong class="load-value">{{ org.capacity }} <small>kW</small></strong>
+              </td>
+              <td>
+                <span [class]="'status-pill ' + org.status.toLowerCase()">{{ org.status }}</span>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4" class="empty-state">
+                {{
+                  store.loading()
+                    ? 'Loading organizations…'
+                    : 'No organizations match your filters.'
+                }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="pagination">
+      <span>Only approved organizations can receive DR events.</span>
+      <div>
+        <span>Page {{ currentPage() }} of {{ pages() }}</span
+        ><button
+          class="pagination-arrow"
+          aria-label="Previous page"
+          [disabled]="currentPage() === 1"
+          (click)="page.set(currentPage() - 1)"
+        >
+          <eb-icon name="chevron" /></button
+        ><button
+          class="pagination-arrow"
+          aria-label="Next page"
+          [disabled]="currentPage() === pages()"
+          (click)="page.set(currentPage() + 1)"
+        >
+          <eb-icon name="chevron" />
+        </button>
+      </div>
+    </div>
+  </section>
+  <section class="panel event-composer" aria-labelledby="event-details-title">
+    <div class="panel-heading">
+      <div>
+        <h2 id="event-details-title">
+          {{ editingEvent() ? 'Edit scheduled event' : 'Prepare your event' }}
+        </h2>
+        <p>
+          Set the event schedule in IST. Approved members are notified when you trigger the event.
+        </p>
+      </div>
+      <span class="metric-icon gold"><eb-icon name="bell" /></span>
+    </div>
+    <form (submit)="$event.preventDefault(); trigger()">
+      <fieldset [disabled]="store.mutating()">
+        <div>
+          <label class="form-label"
+            >Event title<input
+              required
+              minlength="3"
+              maxlength="120"
+              placeholder="e.g. Evening peak demand response"
+              [value]="title()"
+              (input)="title.set($any($event.target).value)"
+          /></label>
+        </div>
+        <div class="event-fields">
+          <label class="form-label"
+            >Event date (IST)<input
+              type="date"
+              required
+              [min]="minDate"
+              [value]="eventDate()"
+              (input)="eventDate.set($any($event.target).value)"
+          /></label>
+          <label class="form-label"
+            >Start time (IST)<select
+              required
+              [value]="startTime()"
+              (change)="startTime.set($any($event.target).value)"
+            >
+              @for (hour of hours; track hour.value) {
+                <option [value]="hour.value">{{ hour.label }}</option>
+              }
+            </select></label
+          >
+          <label class="form-label"
+            >End time (IST)<input type="text" readonly [value]="endTimeLabel()"
+          /></label>
+          <label class="form-label"
+            >Duration (minutes)<input type="number" readonly [value]="durationMinutes" /><small
+              >Fixed at 60 minutes for now.</small
+            ></label
+          >
+        </div>
+        @if (eventDate() && !schedule()) {
+          <p class="auth-error" role="alert">
+            Choose a valid event date and a start time on the hour.
+          </p>
+        }
+        <div class="schedule-preview">
+          <eb-icon name="calendar" /><span>{{ scheduleLabel() }}</span>
+        </div>
+        <label class="form-label"
+          >Notification message<textarea
+            required
+            minlength="3"
+            maxlength="1000"
+            rows="3"
+            placeholder="Describe the event and the action organizations should take…"
+            [value]="message()"
+            (input)="message.set($any($event.target).value)"
+          ></textarea>
+        </label>
+        @if (store.error()) {
+          <p class="auth-error" role="alert">{{ store.error() }}</p>
+        }
+        <div class="event-actions">
+          <p>{{ selected().length }} organizations selected · {{ scheduleLabel() }}</p>
+          <button type="submit" class="button primary" [disabled]="!valid() || store.mutating()">
+            <eb-icon name="bolt" />{{
+              store.mutating() ? 'Saving…' : editingEvent() ? 'Save changes' : 'Trigger event'
+            }}
+          </button>
+        </div>
+      </fieldset>
+    </form>
+  </section>
+} @else {
+  <section class="panel history-panel" aria-labelledby="history-title">
+    <div class="panel-heading history-heading">
+      <div>
+        <h2 id="history-title">DR event history</h2>
+        <p>Every trigger and organization response. All times are IST.</p>
+      </div>
+      <button class="button secondary" [disabled]="historyLoading()" (click)="loadHistory()">
+        <eb-icon name="activity" />{{ historyLoading() ? 'Loading…' : 'Refresh history' }}
+      </button>
+    </div>
+    @if (historyError()) {
+      <p class="auth-error" role="alert">{{ historyError() }}</p>
+    }
+    <div class="history-events">
+      @for (event of historyEvents(); track event.id) {
+        <button
+          class="history-event"
+          [class.active]="historyEvent()?.id === event.id"
+          [attr.aria-pressed]="historyEvent()?.id === event.id"
+          (click)="selectHistoryEvent(event.id)"
+        >
+          <span
+            ><strong>{{ event.title }}</strong
+            ><small>{{ historyDate(event.startsAt) }}</small></span
+          >
+          <span class="history-counts"
+            ><span>{{ event.targetCount }} targeted</span
+            ><span>{{ event.acceptedCount }} accepted</span
+            ><span>{{ event.modifiedCount }} modified</span
+            ><span>{{ event.declinedCount }} declined</span
+            ><span>{{ event.pendingCount }} pending</span></span
+          >
+        </button>
+      } @empty {
+        <p class="empty-state">
+          {{
+            historyLoading()
+              ? 'Loading event history…'
+              : historyError()
+                ? 'Event history could not be loaded.'
+                : 'No DR events have been triggered yet.'
+          }}
+        </p>
+      }
+    </div>
+    @if (historyCursor()) {
+      <div class="history-more">
+        <button
+          class="button secondary"
+          [disabled]="historyLoading()"
+          (click)="loadHistory(historyCursor()!)"
+        >
+          Load older events
+        </button>
+      </div>
+    }
+  </section>
+  @if (historyEvent(); as event) {
+    <section class="panel history-detail" aria-label="Event response details">
+      <div class="panel-heading">
+        <div>
+          <h2>{{ event.title }}</h2>
+          <p>{{ event.message }}</p>
+        </div>
+        @if (canEdit(event)) {
+          <button class="button primary" [disabled]="store.mutating()" (click)="editEvent(event)">
+            Edit event
+          </button>
+        } @else {
+          <span class="status-pill">{{
+            event.removedInvitations ? 'Unavailable for editing' : 'Event started · read only'
+          }}</span>
+        }
+      </div>
+      <div class="history-meta">
+        <span
+          ><strong>Triggered</strong>{{ historyDate(event.triggeredAt) }} by
+          {{ event.triggeredBy }}</span
+        ><span
+          ><strong>Event schedule</strong>{{ historyDate(event.startsAt) }} –
+          {{ historyDate(event.endsAt) }}</span
+        ><span><strong>Event reference</strong>{{ event.id }}</span>
+      </div>
+      @if (event.removedInvitations) {
+        <p class="history-note">
+          {{ event.removedInvitations }} organization invitations were removed from the database.
+          Their response details are unavailable.
+        </p>
+      }
+      <div class="directory-toolbar">
+        <h2>
+          Organization responses <span class="mini-count">{{ historyOrganizations().length }}</span>
+        </h2>
+        <div class="table-filters">
+          <label class="input-search"
+            ><eb-icon name="search" /><input
+              aria-label="Search event organizations"
+              placeholder="Organization or consumer number…"
+              [value]="historyQuery()"
+              (input)="historyQuery.set($any($event.target).value); historyOrgPage.set(1)"
+          /></label>
+          <label class="select-button filter-select"
+            ><eb-icon name="filter" /><select
+              aria-label="Filter event response"
+              [value]="historyStatus()"
+              (change)="historyStatus.set($any($event.target).value); historyOrgPage.set(1)"
+            >
+              <option>All</option>
+              <option>Accepted</option>
+              <option>Modified</option>
+              <option>Declined</option>
+              <option>Pending</option>
+            </select></label
+          >
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="directory-table history-table">
+          <thead>
+            <tr>
+              <th>ORGANIZATION</th>
+              <th>REQUESTED REDUCTION</th>
+              <th>RESPONSE</th>
+              <th>COMMITTED REDUCTION</th>
+              <th>RESPONDED BY</th>
+              <th>RESPONSE HISTORY</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (org of historyOrgRows(); track org.invitationId) {
+              <tr>
+                <td>
+                  <strong>{{ org.name }}</strong
+                  ><small class="history-consumer">{{ org.consumer }}</small>
+                </td>
+                <td>
+                  {{
+                    org.requestedReductionKw === null
+                      ? 'Not recorded'
+                      : org.requestedReductionKw + ' kW'
+                  }}<small class="history-consumer">{{
+                    org.requestedReductionKw === null ? 'Legacy event' : '70% at trigger time'
+                  }}</small>
+                </td>
+                <td>
+                  <span
+                    class="status-pill"
+                    [class.approved]="org.status === 'accepted'"
+                    [class.rejected]="org.status === 'declined'"
+                    [class.pending]="org.status === 'pending'"
+                    >{{
+                      org.modified
+                        ? 'Modified'
+                        : org.status === 'accepted'
+                          ? 'Accepted'
+                          : org.status === 'declined'
+                            ? 'Declined'
+                            : 'Pending'
+                    }}</span
+                  >
+                </td>
+                <td>
+                  <strong>{{ org.commitment === null ? '—' : org.commitment + ' kW' }}</strong>
+                  @if (org.modified) {
+                    <small class="history-consumer">Changed by organization</small>
+                  }
+                </td>
+                <td>
+                  {{ org.responder || '—'
+                  }}<small class="history-consumer">{{
+                    org.respondedAt ? historyDate(org.respondedAt) : 'No response yet'
+                  }}</small>
+                </td>
+                <td>
+                  <details class="response-timeline">
+                    <summary>{{ org.timeline.length }} response changes</summary>
+                    <ol>
+                      <li>
+                        <strong>Event triggered</strong
+                        ><span>{{ historyDate(event.triggeredAt) }}</span>
+                      </li>
+                      @for (change of org.timeline; track change.id) {
+                        <li>
+                          <strong
+                            >{{
+                              change.status === 'declined'
+                                ? 'Declined'
+                                : org.requestedReductionKw !== null &&
+                                    change.commitment !== org.requestedReductionKw
+                                  ? 'Accepted with modified reduction'
+                                  : 'Accepted'
+                            }}{{
+                              change.commitment === null ? '' : ' · ' + change.commitment + ' kW'
+                            }}</strong
+                          ><span>{{ change.actor }} · {{ historyDate(change.at) }}</span>
+                        </li>
+                      }
+                    </ol>
+                  </details>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6" class="empty-state">No organizations match your filters.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <span
+          >Modified responses are included in accepted totals. Historical requests are preserved
+          when assets change.</span
+        >
+        <div>
+          <span>Page {{ historyCurrentPage() }} of {{ historyOrgPages() }}</span
+          ><button
+            class="pagination-arrow"
+            aria-label="Previous response page"
+            [disabled]="historyCurrentPage() === 1"
+            (click)="historyOrgPage.set(historyCurrentPage() - 1)"
+          >
+            <eb-icon name="chevron" /></button
+          ><button
+            class="pagination-arrow"
+            aria-label="Next response page"
+            [disabled]="historyCurrentPage() === historyOrgPages()"
+            (click)="historyOrgPage.set(historyCurrentPage() + 1)"
+          >
+            <eb-icon name="chevron" />
+          </button>
+        </div>
+      </div>
+    </section>
+  }
+}

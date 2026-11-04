@@ -1,0 +1,679 @@
+<div class="page-heading">
+  <div>
+    <div class="eyebrow"><span class="eyebrow-line"></span>ENERBUFF OPERATIONS</div>
+    <h1>{{ titles[view] }}<span class="gold-text">.</span></h1>
+    <p>{{ subtitles[view] }}</p>
+  </div>
+  <button class="button secondary" (click)="export()">
+    <eb-icon name="download" />Export {{ view === 'activity' ? 'activity' : view }}
+  </button>
+</div>
+<div class="preview-banner">
+  <span
+    ><eb-icon name="info" /><strong>Your connected workspace.</strong> Data refreshes every 15
+    seconds while this page is active.</span
+  ><span class="preview-chip"><i></i> BACKEND CONNECTED</span>
+</div>
+<section class="mini-metrics" aria-label="Page summary">
+  @switch (view) {
+    @case ('organizations') {
+      <div>
+        <span class="metric-icon blue"><eb-icon name="building" /></span
+        ><span
+          ><small>Total organizations</small
+          ><strong>{{ store.organizations().length }}</strong></span
+        >
+      </div>
+      <div>
+        <span class="metric-icon gold"><eb-icon name="clock" /></span
+        ><span
+          ><small>Awaiting approval</small><strong>{{ pendingOrganizations() }}</strong></span
+        >
+      </div>
+      <div>
+        <span class="metric-icon teal"><eb-icon name="bolt" /></span
+        ><span
+          ><small>Flexible capacity</small
+          ><strong>{{ (store.capacity() / 1000).toFixed(2) }} <em>MW</em></strong></span
+        >
+      </div>
+    }
+    @case ('users') {
+      <div>
+        <span class="metric-icon blue"><eb-icon name="users" /></span
+        ><span
+          ><small>Unique registered users</small
+          ><strong>{{ store.summary().uniqueUsers }}</strong></span
+        >
+      </div>
+      <div>
+        <span class="metric-icon teal"><eb-icon name="shield" /></span
+        ><span
+          ><small>Approved memberships</small><strong>{{ approvedUsers() }}</strong></span
+        >
+      </div>
+      <div>
+        <span class="metric-icon gold"><eb-icon name="login" /></span
+        ><span
+          ><small>Users signed in today</small><strong>{{ todayUsers() }}</strong></span
+        >
+      </div>
+    }
+    @case ('approvals') {
+      <div>
+        <span class="metric-icon gold"><eb-icon name="clock" /></span
+        ><span
+          ><small>Pending requests</small><strong>{{ store.pending().length }}</strong></span
+        >
+      </div>
+      <div>
+        <span class="metric-icon blue"><eb-icon name="building" /></span
+        ><span
+          ><small>Organization approvals</small><strong>{{ pendingOrganizations() }}</strong></span
+        >
+      </div>
+      <div>
+        <span class="metric-icon teal"><eb-icon name="users" /></span
+        ><span
+          ><small>Member access requests</small
+          ><strong>{{ store.pending().length - pendingOrganizations() }}</strong></span
+        >
+      </div>
+    }
+    @case ('activity') {
+      <div>
+        <span class="metric-icon blue"><eb-icon name="activity" /></span
+        ><span
+          ><small>Latest activity records</small
+          ><strong>{{ store.activities().length }}</strong></span
+        >
+      </div>
+      <div>
+        <span class="metric-icon teal"><eb-icon name="globe" /></span
+        ><span
+          ><small>Connected organizations</small
+          ><strong>{{ store.organizations().length }}</strong></span
+        >
+      </div>
+      <div>
+        <span class="metric-icon gold"><eb-icon name="clock" /></span
+        ><span
+          ><small>Successful logins today</small
+          ><strong class="date-metric">{{ store.summary().successfulLoginsToday }}</strong></span
+        >
+      </div>
+    }
+    @case ('support') {
+      <div>
+        <span class="metric-icon gold"><eb-icon name="support" /></span
+        ><span
+          ><small>Unresolved requests</small><strong>{{ openTickets() }}</strong></span
+        >
+      </div>
+      <div>
+        <span class="metric-icon blue"><eb-icon name="activity" /></span
+        ><span
+          ><small>Total support requests</small><strong>{{ store.tickets().length }}</strong></span
+        >
+      </div>
+      <div>
+        <span class="metric-icon teal"><eb-icon name="check" /></span
+        ><span
+          ><small>Resolved</small
+          ><strong>{{ store.tickets().length - openTickets() }}</strong></span
+        >
+      </div>
+    }
+  }
+</section>
+<section class="panel directory-panel">
+  <div class="directory-toolbar">
+    <div class="section-tabs">
+      <button [class.selected]="status() === 'All'" (click)="setStatus('All')">
+        All {{ view === 'activity' ? 'activity' : view }}
+        <span>{{
+          view === 'organizations'
+            ? store.organizations().length
+            : view === 'users'
+              ? store.users().length
+              : view === 'approvals'
+                ? store.approvals().length
+                : view === 'activity'
+                  ? store.activities().length
+                  : store.tickets().length
+        }}</span>
+      </button>
+      @if (view === 'approvals') {
+        <button [class.selected]="status() === 'Pending'" (click)="setStatus('Pending')">
+          Pending <span>{{ store.pending().length }}</span>
+        </button>
+      }
+    </div>
+    <div class="table-filters">
+      <label class="input-search"
+        ><eb-icon name="search" /><input
+          [attr.aria-label]="'Search ' + view"
+          placeholder="Search {{ view }}…"
+          [value]="query()"
+          (input)="setSearch($any($event.target).value)" /></label
+      ><label class="select-button filter-select"
+        ><eb-icon name="filter" /><select
+          aria-label="Filter by status or activity type"
+          [value]="status()"
+          (change)="setStatus($any($event.target).value)"
+        >
+          <option value="All">All {{ view === 'activity' ? 'events' : 'statuses' }}</option>
+          @switch (view) {
+            @case ('organizations') {
+              <option>Approved</option>
+              <option>Pending</option>
+              <option>Rejected</option>
+            }
+            @case ('users') {
+              <option>Approved</option>
+              <option>Pending</option>
+              <option>Revoked</option>
+              <option>Rejected</option>
+            }
+            @case ('approvals') {
+              <option>Pending</option>
+              <option>Approved</option>
+              <option>Rejected</option>
+            }
+            @case ('activity') {
+              <option value="login">Logins</option>
+              <option value="registration">Registrations</option>
+              <option value="approval">Approvals</option>
+              <option value="facility">Facility updates</option>
+              <option value="dr-event">DR events</option>
+              <option value="support">Support</option>
+            }
+            @case ('support') {
+              <option>Open</option>
+              <option>In progress</option>
+              <option>Resolved</option>
+            }
+          }
+        </select></label
+      >
+      @if (view === 'users') {
+        <label class="select-button filter-select"
+          ><select
+            aria-label="Filter by role"
+            [value]="role()"
+            (change)="setRole($any($event.target).value)"
+          >
+            <option value="All">All roles</option>
+            <option>Admin</option>
+            <option>Approver</option>
+            <option>Operator</option>
+            <option>Viewer</option>
+          </select></label
+        >
+      }
+    </div>
+  </div>
+  @switch (view) {
+    @case ('organizations') {
+      <div class="table-scroll">
+        <table class="directory-table">
+          <thead>
+            <tr>
+              <th>ORGANIZATION</th>
+              <th>MEMBERS</th>
+              <th>FLEXIBLE LOAD</th>
+              <th>SETUP</th>
+              <th>STATUS</th>
+              <th><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (org of organizationRows(); track org.id) {
+              <tr>
+                <td>
+                  <span class="person-cell"
+                    ><span [class]="'avatar ' + org.color">{{ org.initials }}</span
+                    ><span
+                      ><button
+                        class="table-link strong"
+                        (click)="store.selectedOrganization.set(org)"
+                      >
+                        {{ org.name }}</button
+                      ><small>{{ org.consumer }} · {{ org.city }}</small></span
+                    ></span
+                  >
+                </td>
+                <td>
+                  <span class="member-number"
+                    ><eb-icon name="users" />{{ store.members(org.id).length }}</span
+                  >
+                </td>
+                <td>
+                  <strong class="load-value">{{ org.capacity }} <small>kW</small></strong>
+                </td>
+                <td>
+                  <div class="setup-cell">
+                    <span>{{ org.setup }}%</span>
+                    <div class="progress-track"><i [style.width.%]="org.setup"></i></div>
+                  </div>
+                </td>
+                <td>
+                  <span [class]="'status-pill ' + org.status.toLowerCase()">{{ org.status }}</span>
+                </td>
+                <td>
+                  <button
+                    class="icon-button"
+                    [attr.aria-label]="'View ' + org.name"
+                    (click)="store.selectedOrganization.set(org)"
+                  >
+                    <eb-icon name="chevron" />
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    @case ('users') {
+      <div class="table-scroll">
+        <table class="directory-table">
+          <thead>
+            <tr>
+              <th>USER</th>
+              <th>ORGANIZATION</th>
+              <th>ROLE</th>
+              <th>LAST LOGIN · IST</th>
+              <th>STATUS</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (user of userRows(); track user.id) {
+              <tr>
+                <td>
+                  <span class="person-cell"
+                    ><span class="avatar">{{ user.initials }}</span
+                    ><span
+                      ><strong>{{ user.name }}</strong
+                      ><small>{{ user.phone }}</small></span
+                    ></span
+                  >
+                </td>
+                <td>
+                  <button
+                    class="table-link"
+                    (click)="
+                      store.selectedOrganization.set(store.organization(user.organizationId))
+                    "
+                  >
+                    {{ store.organization(user.organizationId).name }}
+                  </button>
+                </td>
+                <td>
+                  <span class="role-label">{{ user.role }}</span>
+                </td>
+                <td class="muted">{{ user.lastLogin }}</td>
+                <td>
+                  <span [class]="'status-pill ' + user.status.toLowerCase()">{{
+                    user.status
+                  }}</span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="inline-note">
+        <eb-icon name="info" />Each row is an organization membership; a person may appear in
+        multiple organizations. Last login is not online status.
+      </p>
+    }
+    @case ('approvals') {
+      <div class="table-scroll">
+        <table class="directory-table">
+          <thead>
+            <tr>
+              <th>REQUESTED BY</th>
+              <th>ORGANIZATION</th>
+              <th>REQUEST TYPE</th>
+              <th>STATUS</th>
+              <th>ACTION</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (request of approvalRows(); track request.id) {
+              <tr>
+                <td>
+                  <span class="person-cell"
+                    ><span class="avatar"
+                      >{{ request.name.slice(0, 1)
+                      }}{{ request.name.split(' ')[1]?.slice(0, 1) }}</span
+                    ><span
+                      ><strong>{{ request.name }}</strong
+                      ><small>{{ request.requested }}</small></span
+                    ></span
+                  >
+                </td>
+                <td>
+                  <button
+                    class="table-link"
+                    (click)="
+                      store.selectedOrganization.set(store.organization(request.organizationId))
+                    "
+                  >
+                    {{ store.organization(request.organizationId).name }}
+                  </button>
+                </td>
+                <td>
+                  <span class="role-label">{{ request.type }}</span>
+                </td>
+                <td>
+                  <span [class]="'status-pill ' + request.status.toLowerCase()">{{
+                    request.status
+                  }}</span>
+                </td>
+                <td>
+                  @if (request.status === 'Pending') {
+                    <button
+                      class="button small secondary"
+                      [disabled]="store.mutating()"
+                      (click)="openReview(request, reviewDialog)"
+                    >
+                      Review request <eb-icon name="arrow" />
+                    </button>
+                  } @else {
+                    <span class="muted">Reviewed</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="inline-note">
+        <eb-icon name="shield" />Staff review decisions are saved with an audit record and notify
+        the affected application users.
+      </p>
+    }
+    @case ('activity') {
+      <div class="activity-list">
+        @for (item of activityRows(); track item.id) {
+          <div class="activity-row">
+            <span [class]="'activity-dot ' + item.kind"
+              ><eb-icon [name]="activityIcon(item.kind)"
+            /></span>
+            <div>
+              <strong>{{ item.title }}</strong>
+              <p>{{ item.detail }}</p>
+            </div>
+            <span class="event-type">{{ item.kind }}</span
+            ><time>{{ item.time }}<small>IST</small></time>
+          </div>
+        }
+      </div>
+    }
+    @case ('support') {
+      <div class="table-scroll">
+        <table class="directory-table">
+          <thead>
+            <tr>
+              <th>REQUEST</th>
+              <th>ORGANIZATION</th>
+              <th>PRIORITY</th>
+              <th>STATUS</th>
+              <th>ACTION</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (ticket of ticketRows(); track ticket.id) {
+              <tr>
+                <td>
+                  <span class="stacked-cell"
+                    ><strong>{{ ticket.title }}</strong
+                    ><small>{{ ticket.id }} · {{ ticket.date | date: 'dd MMM yyyy' }}</small></span
+                  >
+                </td>
+                <td>
+                  <button
+                    class="table-link"
+                    (click)="
+                      store.selectedOrganization.set(store.organization(ticket.organizationId))
+                    "
+                  >
+                    {{ store.organization(ticket.organizationId).name }}
+                  </button>
+                </td>
+                <td>
+                  <span [class]="'priority ' + ticket.priority.toLowerCase()"
+                    ><i></i>{{ ticket.priority }}</span
+                  >
+                </td>
+                <td>
+                  <span
+                    [class]="
+                      'status-pill ' +
+                      (ticket.status === 'Resolved'
+                        ? 'approved'
+                        : ticket.status === 'Open'
+                          ? 'pending'
+                          : 'progress')
+                    "
+                    >{{ ticket.status }}</span
+                  >
+                </td>
+                <td>
+                  <button
+                    class="button small secondary"
+                    [disabled]="store.mutating()"
+                    (click)="openTicket(ticket, ticketDialog)"
+                  >
+                    View request <eb-icon name="arrow" />
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+  @if (!total()) {
+    <div class="empty-state">
+      <span class="metric-icon blue"><eb-icon name="search" /></span>
+      <h3>No matching {{ view === 'activity' ? 'events' : view }}</h3>
+      <p>Try another search or clear your filters.</p>
+      <button class="button secondary" (click)="reset()">Clear filters</button>
+    </div>
+  }
+  <div class="pagination">
+    <span
+      >Showing <strong>{{ start() }}–{{ end() }}</strong> of <strong>{{ total() }}</strong>
+      {{ view === 'activity' ? 'events' : 'results' }}</span
+    >
+    <div>
+      <span>Page {{ currentPage() }} of {{ pages() }}</span
+      ><button
+        class="pagination-arrow"
+        aria-label="Previous page"
+        [disabled]="currentPage() === 1"
+        (click)="page.set(currentPage() - 1)"
+      >
+        <eb-icon name="chevron" /></button
+      ><button
+        class="pagination-arrow"
+        aria-label="Next page"
+        [disabled]="currentPage() === pages()"
+        (click)="page.set(currentPage() + 1)"
+      >
+        <eb-icon name="chevron" />
+      </button>
+    </div>
+  </div>
+</section>
+<div class="directory-hint">
+  <eb-icon name="leaf" /><span
+    >Small actions. Stronger connections. A more flexible energy network.</span
+  ><a routerLink="/overview">Back to overview <eb-icon name="arrow" /></a>
+</div>
+<dialog
+  #reviewDialog
+  class="native-dialog"
+  (cancel)="store.mutating() && $event.preventDefault()"
+  (click)="closeOnBackdropClick($event, reviewDialog)"
+>
+  @if (reviewRequest(); as request) {
+    <form (submit)="$event.preventDefault(); confirmReview(reviewDialog)">
+      <div class="panel-heading">
+        <span class="metric-icon gold"><eb-icon name="shield" /></span
+        ><button
+          type="button"
+          class="icon-button"
+          aria-label="Close review"
+          [disabled]="store.mutating()"
+          (click)="reviewDialog.close()"
+        >
+          <eb-icon name="close" />
+        </button>
+      </div>
+      <span class="overline">REVIEW ACCESS REQUEST</span>
+      <h2>
+        {{ request.type === 'Organization' ? 'A new connection awaits.' : 'Review member access.' }}
+      </h2>
+      <p>
+        {{ request.name }} requested access for
+        <strong>{{ store.organization(request.organizationId).name }}</strong
+        >.
+      </p>
+      <div class="detail-grid">
+        <div>
+          <small>Consumer number</small
+          ><strong>{{ store.organization(request.organizationId).consumer }}</strong>
+        </div>
+        <div>
+          <small>Requested</small><strong>{{ request.requested }}</strong>
+        </div>
+      </div>
+      <label class="form-label"
+        >Decision<select [value]="decision()" (change)="decision.set($any($event.target).value)">
+          <option value="Approved">Approve request</option>
+          <option value="Rejected">Reject request</option>
+        </select></label
+      >
+      @if (request.type === 'Member access' && decision() === 'Approved') {
+        <label class="form-label"
+          >Assign role<select
+            [value]="selectedRole()"
+            (change)="selectedRole.set($any($event.target).value)"
+          >
+            <option>Viewer</option>
+            <option>Operator</option>
+            <option>Approver</option>
+          </select></label
+        >
+      }
+      @if (store.error()) {
+        <p class="auth-error" role="alert">{{ store.error() }}</p>
+      }
+      <label class="form-label"
+        >Review note <span class="muted">Required</span
+        ><textarea
+          required
+          minlength="3"
+          maxlength="500"
+          rows="3"
+          placeholder="Add a short reason for your decision…"
+          [value]="reason()"
+          (input)="reason.set($any($event.target).value)"
+        ></textarea>
+      </label>
+      <p class="inline-note">
+        <eb-icon name="info" />This decision changes application access immediately and is recorded
+        in the activity log.
+      </p>
+      <div class="dialog-actions">
+        <button
+          type="button"
+          class="button secondary"
+          [disabled]="store.mutating()"
+          (click)="reviewDialog.close()"
+        >
+          Cancel</button
+        ><button
+          type="submit"
+          class="button primary"
+          [class.danger-button]="decision() === 'Rejected'"
+          [disabled]="reason().trim().length < 3 || store.mutating()"
+        >
+          {{ decision() === 'Approved' ? 'Approve request' : 'Reject request'
+          }}<eb-icon [name]="decision() === 'Approved' ? 'check' : 'close'" />
+        </button>
+      </div>
+    </form>
+  }
+</dialog>
+<dialog
+  #ticketDialog
+  class="native-dialog"
+  (cancel)="store.mutating() && $event.preventDefault()"
+  (click)="closeOnBackdropClick($event, ticketDialog)"
+>
+  @if (selectedTicket(); as ticket) {
+    <form (submit)="$event.preventDefault(); saveTicket(ticketDialog)">
+      <div class="panel-heading">
+        <span class="overline">{{ ticket.id }} · SUPPORT REQUEST</span
+        ><button
+          type="button"
+          class="icon-button"
+          aria-label="Close support request"
+          [disabled]="store.mutating()"
+          (click)="ticketDialog.close()"
+        >
+          <eb-icon name="close" />
+        </button>
+      </div>
+      <h2>{{ ticket.title }}</h2>
+      <p>{{ store.organization(ticket.organizationId).name }}</p>
+      <div class="detail-grid">
+        <div>
+          <small>Requested by</small><strong>{{ ticket.requester }}</strong>
+        </div>
+        <div>
+          <small>Priority</small><strong>{{ ticket.priority }}</strong>
+        </div>
+      </div>
+      <div class="support-description">
+        <h3>Request summary</h3>
+        <p>{{ ticket.details }}</p>
+      </div>
+      <label class="form-label"
+        >Status<select
+          [disabled]="!ticket.editable || store.mutating()"
+          [value]="ticketStatus()"
+          (change)="ticketStatus.set($any($event.target).value)"
+        >
+          <option>Open</option>
+          <option>In progress</option>
+          <option>Resolved</option>
+        </select></label
+      >
+      @if (store.error()) {
+        <p class="auth-error" role="alert">{{ store.error() }}</p>
+      }
+      <div class="dialog-actions">
+        <button
+          type="button"
+          class="button secondary"
+          [disabled]="store.mutating()"
+          (click)="ticketDialog.close()"
+        >
+          Cancel
+        </button>
+        @if (ticket.editable) {
+          <button type="submit" class="button primary" [disabled]="store.mutating()">
+            Save changes<eb-icon name="check" />
+          </button>
+        }
+      </div>
+    </form>
+  }
+</dialog>

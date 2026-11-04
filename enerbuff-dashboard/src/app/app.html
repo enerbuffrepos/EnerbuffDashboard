@@ -1,0 +1,276 @@
+@if (!store.sessionChecked()) {
+  <div class="session-loading" role="status">Connecting to Enerbuff…</div>
+} @else if (!store.staff()) {
+  <eb-staff-auth />
+} @else {
+  <div class="app-shell" (keydown.escape)="closeOverlays()">
+    @if (menuOpen()) {
+      <button
+        class="sidebar-scrim"
+        aria-label="Close navigation"
+        (click)="menuOpen.set(false)"
+      ></button>
+    }
+    <aside class="sidebar" [class.open]="menuOpen()">
+      <a class="brand" routerLink="/overview" aria-label="Enerbuff overview"
+        ><span class="brand-mark"><img src="enerbuff-logo.png" alt="" /></span
+        ><span>Enerbuff<span class="brand-sub">OPERATIONS CONSOLE</span></span></a
+      >
+      <div class="workspace-label">WORKSPACE <span>STAFF</span></div>
+      <nav aria-label="Main navigation">
+        @for (item of nav; track item.path) {
+          <a
+            [routerLink]="item.path"
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{ exact: true }"
+            ariaCurrentWhenActive="page"
+            (click)="menuOpen.set(false)"
+            ><eb-icon [name]="item.icon" /><span>{{ item.label }}</span>
+            @if (item.path === '/approvals' && store.pending().length) {
+              <span class="nav-count">{{ store.pending().length }}</span>
+            }
+          </a>
+        }
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="network-card">
+          <span class="network-icon"><eb-icon name="leaf" /></span
+          ><strong>Better energy. Together.</strong>
+          <p>A connected network.<br />A more flexible future.</p>
+          <div class="network-line">
+            <i></i><span>Enerbuff network</span><eb-icon name="arrow" />
+          </div>
+        </div>
+        <button
+          class="staff-account"
+          (click)="profileOpen.set(!profileOpen()); notificationsOpen.set(false)"
+        >
+          <span class="avatar gold">{{ store.staff()?.username?.slice(0, 2)?.toUpperCase() }}</span
+          ><span
+            ><strong>{{ store.staff()?.username }}</strong
+            ><small>Staff workspace</small></span
+          ><eb-icon name="down" />
+        </button>
+      </div>
+    </aside>
+    <div class="main-shell">
+      <header class="topbar">
+        <div class="breadcrumb">
+          <button
+            class="icon-button mobile-menu"
+            aria-label="Open navigation"
+            (click)="menuOpen.set(true)"
+          >
+            <eb-icon name="menu" /></button
+          ><span class="crumb-icon"><eb-icon name="globe" /></span><span>Workspace</span
+          ><span class="crumb-separator">/</span><strong>Enerbuff operations</strong>
+        </div>
+        <div class="topbar-tools">
+          <div class="global-search">
+            <eb-icon name="search" /><input
+              aria-label="Search organizations or people"
+              placeholder="Search anything…"
+              [value]="search()"
+              (input)="search.set($any($event.target).value)"
+            /><kbd>/</kbd>
+            @if (search().trim()) {
+              <div class="search-results">
+                <span class="overline">SEARCH RESULTS</span>
+                @for (org of organizationResults(); track org.id) {
+                  <button (click)="orgResult(org.id)">
+                    <span class="avatar small" [class]="'avatar small ' + org.color">{{
+                      org.initials
+                    }}</span
+                    ><span
+                      ><strong>{{ org.name }}</strong
+                      ><small>{{ org.consumer }}</small></span
+                    ><eb-icon name="chevron" />
+                  </button>
+                }
+                @for (user of userResults(); track user.id) {
+                  <button (click)="userResult()">
+                    <span class="avatar small">{{ user.initials }}</span
+                    ><span
+                      ><strong>{{ user.name }}</strong
+                      ><small>{{ user.phone }}</small></span
+                    ><eb-icon name="chevron" />
+                  </button>
+                }
+                @if (!organizationResults().length && !userResults().length) {
+                  <p>No matching organizations or users.</p>
+                }
+              </div>
+            }
+          </div>
+          <span class="header-divider"></span
+          ><button
+            class="icon-button notification-button"
+            [attr.aria-expanded]="notificationsOpen()"
+            aria-label="Open notifications"
+            (click)="notificationsOpen.set(!notificationsOpen()); profileOpen.set(false)"
+          >
+            <eb-icon name="bell" />
+            @if (store.unread()) {
+              <span class="notification-dot"></span>
+            }</button
+          ><button
+            class="avatar header-avatar"
+            aria-label="Open staff profile"
+            [attr.aria-expanded]="profileOpen()"
+            (click)="profileOpen.set(!profileOpen()); notificationsOpen.set(false)"
+          >
+            {{ store.staff()?.username?.slice(0, 2)?.toUpperCase() }}
+          </button>
+        </div>
+        @if (notificationsOpen()) {
+          <section class="header-popover" aria-label="Notifications">
+            <div class="panel-heading">
+              <h3>
+                Notifications <span class="mini-count">{{ store.unread() }}</span>
+              </h3>
+              <button class="text-button" (click)="store.markNotificationsRead()">
+                Mark all read
+              </button>
+            </div>
+            <span class="overline">RECENT NETWORK ACTIVITY</span>
+            @for (item of store.notifications(); track item.id) {
+              <div class="notification-item">
+                <span class="activity-dot" [class]="'activity-dot ' + item.kind"
+                  ><eb-icon [name]="item.kind === 'approval' ? 'shield' : 'activity'"
+                /></span>
+                <div>
+                  <strong>{{ item.title }}</strong>
+                  <p>{{ item.detail }}</p>
+                  <small>{{ item.time }}</small>
+                </div>
+              </div>
+            }
+            <a routerLink="/activity" (click)="notificationsOpen.set(false)" class="popover-link"
+              >View all activity <eb-icon name="chevron"
+            /></a>
+          </section>
+        }
+        @if (profileOpen()) {
+          <section class="header-popover profile-popover" aria-label="Staff profile">
+            <span class="avatar gold">{{
+              store.staff()?.username?.slice(0, 2)?.toUpperCase()
+            }}</span>
+            <h3>{{ store.staff()?.username }}</h3>
+            <p>{{ store.staff()?.email }}</p>
+            <span class="status-pill approved">Staff admin</span>
+            <hr />
+            <p class="muted">You are signed in to the staff dashboard with administrator access.</p>
+            <button class="button secondary full" (click)="profileOpen.set(false)">
+              Back to workspace</button
+            ><button
+              class="button secondary full"
+              style="margin-top: 8px"
+              [disabled]="store.authBusy() || store.mutating()"
+              (click)="store.logout(); profileOpen.set(false)"
+            >
+              <eb-icon name="logout" />Sign out
+            </button>
+          </section>
+        }
+      </header>
+      <main id="main-content">
+        <div class="connection-status">
+          <span>{{
+            store.loading()
+              ? 'Refreshing…'
+              : store.generatedAt()
+                ? 'Last updated ' +
+                  (store.generatedAt() | date: 'dd MMM, hh:mm:ss a' : '+0530') +
+                  ' IST'
+                : 'Loading dashboard…'
+          }}</span
+          ><button class="text-button" [disabled]="store.loading()" (click)="store.refresh()">
+            <eb-icon name="refresh" />Refresh
+          </button>
+        </div>
+        @if (store.error()) {
+          <div class="backend-error" role="alert">
+            {{ store.error() }} <span>Displayed data may be out of date.</span>
+          </div>
+        }
+        <router-outlet />
+      </main>
+      <footer class="workspace-footer">
+        <span>© 2026 Enerbuff. Energy that works smarter.</span
+        ><span
+          ><i></i> Connected workspace <span class="footer-separator">·</span> All times shown in
+          IST</span
+        >
+      </footer>
+    </div>
+  </div>
+  @if (store.toast()) {
+    <div class="toast" role="status">
+      <eb-icon name="check" /><span>{{ store.toast() }}</span
+      ><button aria-label="Dismiss message" (click)="store.toast.set('')">
+        <eb-icon name="close" />
+      </button>
+    </div>
+  }
+  @if (store.selectedOrganization(); as org) {
+    <dialog
+      #orgDialog
+      class="detail-dialog native-org-dialog"
+      aria-labelledby="org-title"
+      (cancel)="store.selectedOrganization.set(null)"
+      (close)="store.selectedOrganization.set(null)"
+    >
+      <button
+        class="dialog-close icon-button"
+        aria-label="Close organization details"
+        (click)="store.selectedOrganization.set(null)"
+      >
+        <eb-icon name="close" /></button
+      ><span [class]="'avatar large ' + org.color">{{ org.initials }}</span
+      ><span class="overline">ORGANIZATION PROFILE</span>
+      <h2 id="org-title">{{ org.name }}</h2>
+      <p>{{ org.city }} · {{ org.industry }}</p>
+      <div class="detail-grid">
+        <div>
+          <small>Consumer number</small><strong>{{ org.consumer }}</strong>
+        </div>
+        <div>
+          <small>Organization email</small><strong style="overflow-wrap: anywhere">{{ org.email || 'Not provided' }}</strong>
+        </div>
+        <div>
+          <small>Approval status</small
+          ><span [class]="'status-pill ' + org.status.toLowerCase()">{{ org.status }}</span>
+        </div>
+        <div>
+          <small>Flexible capacity</small><strong>{{ org.capacity }} kW</strong>
+        </div>
+        <div>
+          <small>Setup completed</small><strong>{{ org.setup }}%</strong>
+        </div>
+      </div>
+      <label class="form-label">Smart meter data
+        <select aria-label="Organization smart meter status" [value]="org.smartMeterConnected ? 'connected' : 'not-connected'" [disabled]="store.mutating()" (change)="store.updateSmartMeter(org, $any($event.target).value === 'connected'); $any($event.target).value = org.smartMeterConnected ? 'connected' : 'not-connected'"><option value="not-connected">Not connected</option><option value="connected">Connected</option></select>
+      </label>
+      <p>Users can continue past step 1 only when smart meter data is Connected.</p>
+      <h3>
+        Members <span class="mini-count">{{ store.members(org.id).length }}</span>
+      </h3>
+      <div class="detail-members">
+        @for (user of store.members(org.id); track user.id) {
+          <div>
+            <span class="avatar small">{{ user.initials }}</span
+            ><span
+              ><strong>{{ user.name }}</strong
+              ><small>{{ user.role }}</small></span
+            ><span [class]="'status-pill ' + user.status.toLowerCase()">{{ user.status }}</span>
+          </div>
+        } @empty {
+          <p>No organization members.</p>
+        }
+      </div>
+      <button class="button secondary full" (click)="store.selectedOrganization.set(null)">
+        Close profile
+      </button>
+    </dialog>
+  }
+}
