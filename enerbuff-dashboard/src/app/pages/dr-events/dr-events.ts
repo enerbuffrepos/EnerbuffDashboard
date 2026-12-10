@@ -1,6 +1,8 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { DashboardStore, DrEventInput, DrEventHistory } from '../core/dashboard-store';
-import { Icon } from '../shared/icon';
+import { DashboardStore } from '../../core/dashboard-store';
+import type { DrEventInput, DrEventHistory } from '../../core/models/dashboard.models';
+import { Icon } from '../../shared/icon';
+import { ActivatedRoute } from '@angular/router';
 
 @Component({
   selector: 'eb-dr-events',
@@ -10,6 +12,30 @@ import { Icon } from '../shared/icon';
 })
 export class DrEvents {
   readonly store = inject(DashboardStore);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  async ngOnInit() {
+    const params = this.route?.snapshot.queryParamMap;
+    if (params?.get('view') !== 'history') return;
+    await this.showHistory();
+    const eventId = params.get('event');
+    const cursors = new Set<string>();
+    while (
+      eventId &&
+      !this.historyError() &&
+      !this.historyEvents().some((event) => event.id === eventId)
+    ) {
+      const cursor = this.historyCursor();
+      if (!cursor || cursors.has(cursor)) break;
+      cursors.add(cursor);
+      await this.loadHistory(cursor);
+    }
+    if (eventId) {
+      if (this.historyEvents().some((event) => event.id === eventId))
+        this.selectHistoryEvent(eventId);
+      else if (!this.historyError())
+        this.historyError.set('The requested event is no longer available.');
+    }
+  }
   readonly view = signal<'trigger' | 'history'>('trigger');
   readonly editingEvent = signal<DrEventHistory | null>(null);
   canEdit(event: DrEventHistory) {

@@ -1,0 +1,54 @@
+.organization-email {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  margin-top: 7px;
+  border: 1px solid #dfe5d9;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #fdfefb;
+}
+.organization-email input {
+  flex: 1;
+  min-width: 0;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+.organization-email > span {
+  display: flex;
+  align-items: center;
+  padding: 0 0.6rem;
+  background: #f1f4ee;
+  font-size: 0.875rem;
+  color: #52644c;
+}
+.email-otp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+.email-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #286546;
+  font-size: 0.875rem;
+}
+.email-verified eb-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.reset-password-link {
+  margin-top: 1rem;
+  font-size: 0.875rem;
+}
+.password-field input:disabled {
+  background: #f1f4ee;
+  cursor: not-allowed;
+}
+.auth-form-panel {
+  overflow-y: auto;
+}

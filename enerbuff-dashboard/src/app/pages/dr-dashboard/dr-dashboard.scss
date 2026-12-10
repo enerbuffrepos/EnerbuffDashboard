@@ -1,0 +1,251 @@
+:host {
+  display: block;
+}
+.dr-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: -0.25rem 0 1.5rem;
+  color: var(--muted, #657064);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.dr-context button {
+  flex-shrink: 0;
+}
+.heading-actions {
+  flex-wrap: wrap;
+}
+.dr-card-caption {
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  color: #667365;
+}
+.dr-metrics .metric-label {
+  font-size: 0.875rem;
+}
+.dr-metrics .metric-bottom {
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  min-height: 2.5rem;
+}
+.dr-rose {
+  color: #a84b4b;
+  background: #f9eaea;
+}
+.dr-insights {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+.panel-heading p {
+  font-size: 0.875rem;
+  margin-top: 0.4rem;
+  line-height: 1.5;
+}
+.dr-response-stats {
+  display: flex;
+  gap: 2rem;
+  padding: 0.25rem 1.5rem 1.5rem;
+}
+.dr-response-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.dr-response-stats strong {
+  font-size: 2rem;
+  color: var(--navy);
+  font-weight: 500;
+}
+.dr-response-stats strong small {
+  font-size: 1rem;
+  margin-left: 0.15rem;
+}
+.dr-response-stats span {
+  font-size: 0.875rem;
+  color: #657064;
+}
+.dr-response-list {
+  padding: 0 1.5rem;
+}
+.dr-response-row {
+  margin-bottom: 1.15rem;
+}
+.dr-response-row > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.875rem;
+  margin-bottom: 0.5rem;
+}
+.dr-response-row small {
+  font-size: 0.8125rem;
+  color: #657064;
+  font-weight: 400;
+  margin-left: 0.5rem;
+}
+.dr-progress {
+  height: 0.5rem;
+  border-radius: 0.5rem;
+  background: #edf0e9;
+  overflow: hidden;
+}
+.dr-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+.accepted {
+  background: #34775f;
+}
+.declined {
+  background: #b86662;
+}
+.pending {
+  background: #d0ab51;
+}
+.dr-footnote,
+.dr-removed {
+  padding: 0 1.5rem 1.2rem;
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  color: #657064;
+}
+.dr-removed {
+  color: #936b2d;
+}
+.dr-chart {
+  display: flex;
+  gap: 0.75rem;
+  height: 13rem;
+  padding: 0.5rem 1.5rem 1rem;
+}
+.dr-chart-column {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+.dr-chart-column strong {
+  color: var(--navy);
+  font-size: 0.875rem;
+}
+.dr-chart-track {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  border-bottom: 1px solid #dce3d6;
+  background: #f8faf5;
+  border-radius: 0.3rem 0.3rem 0 0;
+}
+.dr-chart-track span {
+  width: 100%;
+  background: #b8cba8;
+  border-radius: 0.3rem 0.3rem 0 0;
+}
+.dr-chart-column small {
+  white-space: nowrap;
+  font-size: 0.75rem;
+  color: #657064;
+}
+.dr-lifecycle {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  padding: 1.25rem 1.5rem;
+  border-top: 1px solid #e5e9df;
+}
+.dr-lifecycle > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.dr-lifecycle strong {
+  font-size: 1.5rem;
+  color: var(--navy);
+  font-weight: 500;
+}
+.dr-lifecycle span {
+  font-size: 0.875rem;
+  color: #657064;
+}
+.dr-recent .directory-table th {
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.dr-recent .directory-table td {
+  font-size: 0.875rem;
+}
+.dr-event-title {
+  display: block;
+  max-width: 22rem;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.dr-event-date {
+  display: block;
+  font-size: 0.8125rem;
+  color: #657064;
+  margin-top: 0.35rem;
+  white-space: nowrap;
+}
+.dr-accepted-text {
+  color: #34775f;
+  font-weight: 600;
+}
+.dr-updated {
+  font-size: 0.8125rem;
+  color: #657064;
+  line-height: 1.6;
+  padding: 1.2rem 0 0;
+}
+.dr-loading,
+.dr-empty {
+  padding: 3rem 1.5rem;
+  text-align: center;
+  font-size: 1rem;
+}
+.dr-empty .metric-icon {
+  margin: 0 auto 1rem;
+}
+.dr-empty h2 {
+  margin-bottom: 0.75rem;
+}
+.dr-empty p {
+  font-size: 0.875rem;
+  margin-bottom: 1.5rem;
+}
+@media (max-width: 1000px) {
+  .dr-insights {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .dr-context {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .dr-response-stats {
+    gap: 1rem;
+  }
+  .dr-response-stats strong {
+    font-size: 1.75rem;
+  }
+  .dr-chart {
+    gap: 0.4rem;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  .dr-recent .panel-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 1rem;
+  }
+}

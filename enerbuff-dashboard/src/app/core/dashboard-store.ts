@@ -1,150 +1,24 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
+import { downloadCsv } from '../shared/utils/csv';
 
-export interface Staff {
-  id: string;
-  username: string;
-  email: string;
-  role: 'admin';
-}
-export interface Organization {
-  id: string;
-  name: string;
-  initials: string;
-  consumer: string;
-  city: string;
-  industry: string;
-  status: 'Approved' | 'Pending' | 'Rejected';
-  setup: number;
-  capacity: number;
-  commitment: number | null;
-  smartMeterConnected?: boolean;
-  email?: string | null;
-  joined: string;
-  color: string;
-}
-export interface User {
-  id: string;
-  userId: string;
-  name: string;
-  initials: string;
-  phone: string;
-  organizationId: string;
-  role: string;
-  status: 'Approved' | 'Pending' | 'Revoked' | 'Rejected';
-  joined: string;
-  lastLogin: string;
-  lastLoginAt: string | null;
-}
-export interface Approval {
-  id: string;
-  organizationId: string;
-  name: string;
-  type: 'Organization' | 'Member access';
-  requested: string;
-  status: 'Pending' | 'Approved' | 'Rejected';
-  role: string;
-}
-export interface Activity {
-  id: string;
-  title: string;
-  detail: string;
-  time: string;
-  createdAt: string;
-  kind: string;
-}
-export interface DrEventOrganizationHistory {
-  invitationId: string;
-  organizationId: string;
-  name: string;
-  consumer: string;
-  requestedReductionKw: number | null;
-  declaredFlexibleLoadKw: number | null;
-  status: 'accepted' | 'declined' | 'pending';
-  commitment: number | null;
-  modified: boolean;
-  responder: string | null;
-  respondedAt: string | null;
-  timeline: {
-    id: string;
-    status: 'accepted' | 'declined';
-    commitment: number | null;
-    actor: string;
-    at: string;
-  }[];
-}
-export interface DrEventHistory {
-  revision?: number;
-  id: string;
-  title: string;
-  message: string;
-  startsAt: string;
-  endsAt: string;
-  timeZone: string;
-  triggeredAt: string;
-  triggeredBy: string;
-  targetCount: number;
-  removedInvitations: number;
-  acceptedCount: number;
-  modifiedCount: number;
-  declinedCount: number;
-  pendingCount: number;
-  organizations: DrEventOrganizationHistory[];
-}
-export interface DrEventHistoryPage {
-  events: DrEventHistory[];
-  nextCursor: string | null;
-}
-export interface DrEventInput {
-  requestId: string;
-  organizationIds: string[];
-  title: string;
-  message: string;
-  startsAt: string;
-  endsAt: string;
-  timeZone: 'Asia/Kolkata';
-}
-export interface DrEventResult {
-  eventId: string;
-  organizationCount: number;
-  notificationCount: number;
-}
-export interface Ticket {
-  id: string;
-  kind: 'complaint' | 'deletion' | 'profile';
-  title: string;
-  organizationId: string | null;
-  requester: string;
-  priority: string;
-  details: string;
-  status: 'Open' | 'In progress' | 'Resolved';
-  date: string;
-  editable: boolean;
-}
-export interface SeriesDay {
-  date: string;
-  registrations: number;
-  logins: number;
-}
-export interface Snapshot {
-  organizations: Organization[];
-  users: User[];
-  approvals: Approval[];
-  activities: Activity[];
-  tickets: Ticket[];
-  notifications: Activity[];
-  unread: number;
-  series: SeriesDay[];
-  summary: {
-    uniqueUsers: number;
-    memberships: number;
-    signedInToday: number;
-    successfulLoginsToday: number;
-  };
-  generatedAt: string;
-  loginTrackingStartedAt: string | null;
-}
+import type {
+  Staff,
+  EmailOtpPurpose,
+  EmailOtpChallenge,
+  EmailOtpVerification,
+  Organization,
+  User,
+  Approval,
+  Activity,
+  DrEventHistoryPage,
+  DrEventInput,
+  DrEventResult,
+  Ticket,
+  SeriesDay,
+  Snapshot,
+} from './models/dashboard.models';
 
 @Injectable({ providedIn: 'root' })
 export class DashboardStore {
@@ -183,6 +57,23 @@ export class DashboardStore {
       .reduce((sum, o) => sum + o.capacity, 0),
   );
   private toastTimer?: ReturnType<typeof setTimeout>;
+  private readonly organizationsById = computed(() => {
+    const organizations = new Map<string, Organization>();
+    for (const organization of this.organizations()) {
+      if (!organizations.has(organization.id)) organizations.set(organization.id, organization);
+    }
+    return organizations;
+  });
+  private readonly membersByOrganization = computed(() => {
+    const members = new Map<string, User[]>();
+    for (const user of this.users()) {
+      const group = members.get(user.organizationId) ?? [];
+      group.push(user);
+      members.set(user.organizationId, group);
+    }
+    return members;
+  });
+  private readonly noMembers: readonly User[] = [];
   private readonly unknownOrg: Organization = {
     id: '',
     name: 'Personal profile',
@@ -198,10 +89,13 @@ export class DashboardStore {
     color: 'blue',
   };
   organization(id: string | null) {
-    return this.organizations().find((o) => o.id === id) ?? this.unknownOrg;
+    return (id === null ? undefined : this.organizationsById().get(id)) ?? this.unknownOrg;
   }
-  members(id: string) {
-    return this.users().filter((u) => u.organizationId === id);
+  members(id: string): readonly User[] {
+    return this.membersByOrganization().get(id) ?? this.noMembers;
+  }
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.toastTimer));
   }
   notify(message: string) {
     clearTimeout(this.toastTimer);
@@ -235,23 +129,45 @@ export class DashboardStore {
       if (version === this.generation) this.sessionChecked.set(true);
     }
   }
-  async register(username: string, email: string, password: string) {
-    if (this.authBusy()) return false;
+  private async emailAuthRequest<T>(path: string, body: object): Promise<T | null> {
+    if (this.authBusy()) return null;
     this.authBusy.set(true);
     this.authError.set('');
     try {
-      await firstValueFrom(
-        this.http.post('/dashboard/auth/register', { username, email, password }, this.options),
-      );
-      return true;
+      return await firstValueFrom(this.http.post<T>('/dashboard/auth/' + path, body, this.options));
     } catch (error) {
       this.authError.set(this.message(error));
-      return false;
+      return null;
     } finally {
       this.authBusy.set(false);
     }
   }
-  async login(username: string, password: string) {
+  requestEmailOtp(email: string, purpose: EmailOtpPurpose) {
+    return this.emailAuthRequest<EmailOtpChallenge>('email-otp/request', { email, purpose });
+  }
+  verifyEmailOtp(email: string, purpose: EmailOtpPurpose, challengeId: string, otp: string) {
+    return this.emailAuthRequest<EmailOtpVerification>('email-otp/verify', {
+      email,
+      purpose,
+      challengeId,
+      otp,
+    });
+  }
+  async resetPassword(email: string, password: string, verificationToken: string) {
+    return !!(await this.emailAuthRequest<{ ok: boolean }>('password/reset', {
+      email,
+      password,
+      verificationToken,
+    }));
+  }
+  async register(email: string, password: string, verificationToken: string) {
+    return !!(await this.emailAuthRequest<{ staff: Staff }>('register', {
+      email,
+      password,
+      verificationToken,
+    }));
+  }
+  async login(email: string, password: string) {
     if (this.authBusy()) return;
     this.authBusy.set(true);
     this.authError.set('');
@@ -260,7 +176,7 @@ export class DashboardStore {
       const result = await firstValueFrom(
         this.http.post<{ staff: Staff }>(
           '/dashboard/auth/login',
-          { username, password },
+          { email, password },
           this.options,
         ),
       );
@@ -393,17 +309,39 @@ export class DashboardStore {
   }
   async updateSmartMeter(organization: Organization, connected: boolean) {
     if (this.mutating()) return false;
-    this.mutating.set(true); this.error.set('');
+    this.mutating.set(true);
+    this.error.set('');
     const version = this.generation;
     try {
-      const result = await firstValueFrom(this.http.post<{smartMeterConnected: boolean}>('/dashboard/organizations/' + encodeURIComponent(organization.id) + '/smart-meter', {connected}, this.options));
+      const result = await firstValueFrom(
+        this.http.post<{ smartMeterConnected: boolean }>(
+          '/dashboard/organizations/' + encodeURIComponent(organization.id) + '/smart-meter',
+          { connected },
+          this.options,
+        ),
+      );
       if (version !== this.generation) return false;
-      this.organizations.update(orgs => orgs.map(org => org.id === organization.id ? {...org,smartMeterConnected:result.smartMeterConnected} : org));
+      this.organizations.update((orgs) =>
+        orgs.map((org) =>
+          org.id === organization.id
+            ? { ...org, smartMeterConnected: result.smartMeterConnected }
+            : org,
+        ),
+      );
       const selected = this.selectedOrganization();
-      if (selected?.id === organization.id) this.selectedOrganization.set({...selected,smartMeterConnected:result.smartMeterConnected});
-      this.notify('Smart meter status saved.'); return true;
-    } catch(error) {if(version === this.generation) this.error.set(this.message(error)); return false;}
-    finally {this.mutating.set(false);}
+      if (selected?.id === organization.id)
+        this.selectedOrganization.set({
+          ...selected,
+          smartMeterConnected: result.smartMeterConnected,
+        });
+      this.notify('Smart meter status saved.');
+      return true;
+    } catch (error) {
+      if (version === this.generation) this.error.set(this.message(error));
+      return false;
+    } finally {
+      this.mutating.set(false);
+    }
   }
   async loadDrEventHistory(before?: string): Promise<DrEventHistoryPage | null> {
     const version = this.generation;
@@ -470,28 +408,7 @@ export class DashboardStore {
     }
   }
   exportCsv(filename: string, rows: (string | number)[][]) {
-    const csv = rows
-      .map((row) =>
-        row
-          .map(
-            (cell) =>
-              '"' +
-              String(cell)
-                .replace(/^[\s]*[=+@-]/, "'$&")
-                .replace(/"/g, '""') +
-              '"',
-          )
-          .join(','),
-      )
-      .join('\r\n');
-    const url = URL.createObjectURL(
-      new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }),
-    );
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadCsv(filename, rows);
     this.notify('Data exported as CSV.');
   }
 }

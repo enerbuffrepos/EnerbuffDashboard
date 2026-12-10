@@ -1,11 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { DashboardStore, Snapshot } from './dashboard-store';
+import { DashboardStore } from '../core/dashboard-store';
+import type { Organization, Snapshot, User } from './models/dashboard.models';
 import { StaffAuth } from '../auth/staff-auth';
 const staff = {
   id: 'staff-1',
-  username: 'staff.one',
   email: 'staff.one@enerbuff.com',
   role: 'admin' as const,
 };
@@ -33,20 +33,80 @@ describe('Staff dashboard integration', () => {
     http = TestBed.inject(HttpTestingController);
   });
   afterEach(() => http.verify());
+  it('keeps organization and member lookups current when snapshots change', () => {
+    const org: Organization = {
+      id: 'org-a',
+      name: 'Factory A',
+      consumer: '123456789012',
+      initials: 'FA',
+      city: 'Pune',
+      industry: '',
+      status: 'Approved',
+      setup: 100,
+      capacity: 100,
+      commitment: 70,
+      joined: '',
+      color: 'teal',
+    };
+    const user: User = {
+      id: 'member-1',
+      userId: 'user-1',
+      name: 'Alex',
+      initials: 'AL',
+      phone: '+91 9876500000',
+      organizationId: org.id,
+      role: 'Viewer',
+      status: 'Approved',
+      joined: '',
+      lastLogin: 'Not recorded',
+      lastLoginAt: null,
+    };
+    store.organizations.set([org]);
+    store.users.set([
+      user,
+      { ...user, id: 'member-2', userId: 'user-2', name: 'Sam' },
+      { ...user, id: 'other', organizationId: 'org-b' },
+    ]);
+    expect(store.organization(org.id).name).toBe('Factory A');
+    expect(store.members(org.id).map((member) => member.id)).toEqual(['member-1', 'member-2']);
+    store.organizations.set([{ ...org, name: 'Renamed factory' }]);
+    store.users.set([{ ...user, organizationId: 'org-b' }]);
+    expect(store.organization(org.id).name).toBe('Renamed factory');
+    expect(store.members(org.id)).toEqual([]);
+    expect(store.members('org-b').map((member) => member.id)).toEqual(['member-1']);
+    expect(store.organization('missing')).toBe(store.organization(null));
+  });
   it('updates meter dropdowns only after a successful staff API response and preserves status on failure', async () => {
-    const organization = {id:'org-1',name:'Factory',consumer:'200094188502',initials:'FA',city:'Pune',industry:'',status:'Approved' as const,setup:100,capacity:100,commitment:70,joined:'',color:'teal',smartMeterConnected:false};
-    store.organizations.set([organization]);store.selectedOrganization.set(organization);
-    const saving = store.updateSmartMeter(organization,true);
+    const organization = {
+      id: 'org-1',
+      name: 'Factory',
+      consumer: '200094188502',
+      initials: 'FA',
+      city: 'Pune',
+      industry: '',
+      status: 'Approved' as const,
+      setup: 100,
+      capacity: 100,
+      commitment: 70,
+      joined: '',
+      color: 'teal',
+      smartMeterConnected: false,
+    };
+    store.organizations.set([organization]);
+    store.selectedOrganization.set(organization);
+    const saving = store.updateSmartMeter(organization, true);
     const request = http.expectOne('/dashboard/organizations/org-1/smart-meter');
     expect(request.request.withCredentials).toBe(true);
-    expect(request.request.body).toEqual({connected:true});
+    expect(request.request.body).toEqual({ connected: true });
     expect(store.organizations()[0].smartMeterConnected).toBe(false);
-    request.flush({smartMeterConnected:true});
+    request.flush({ smartMeterConnected: true });
     expect(await saving).toBe(true);
     expect(store.organizations()[0].smartMeterConnected).toBe(true);
     expect(store.selectedOrganization()!.smartMeterConnected).toBe(true);
-    const failed = store.updateSmartMeter(store.organizations()[0],false);
-    http.expectOne('/dashboard/organizations/org-1/smart-meter').flush({error:'Unable to save meter status'},{status:500,statusText:'Error'});
+    const failed = store.updateSmartMeter(store.organizations()[0], false);
+    http
+      .expectOne('/dashboard/organizations/org-1/smart-meter')
+      .flush({ error: 'Unable to save meter status' }, { status: 500, statusText: 'Error' });
     expect(await failed).toBe(false);
     expect(store.organizations()[0].smartMeterConnected).toBe(true);
     expect(store.error()).toContain('Unable to save meter status');
@@ -143,14 +203,59 @@ describe('Staff dashboard integration', () => {
     expect(await result).toBe(true);
     expect(store.generatedAt()).toBe(empty.generatedAt);
   });
-  it('provides registration and user ID/password sign-in', async () => {
+  it('provides email/password sign-in and verified registration with 8–12 character passwords', async () => {
     const fixture = TestBed.createComponent(StaffAuth);
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('input[autocomplete="username"]')).toBeTruthy();
     fixture.componentInstance.switchMode(true);
     await fixture.whenStable();
-    expect(root.querySelector('input[type="email"]')).toBeTruthy();
+    expect(root.querySelector('input[aria-label="Organization email name"]')).toBeTruthy();
     expect(root.textContent).toContain('Create staff account');
+    const password = root.querySelector<HTMLInputElement>('input[autocomplete="new-password"]')!;
+    const confirmation = root.querySelector<HTMLInputElement>(
+      'input[placeholder="Re-enter your password"]',
+    )!;
+    expect(password.minLength).toBe(8);
+    expect(password.maxLength).toBe(12);
+    expect(confirmation.minLength).toBe(8);
+    expect(confirmation.maxLength).toBe(12);
+    fixture.componentInstance.switchMode(false);
+    await fixture.whenStable();
+    expect(
+      root.querySelector<HTMLInputElement>('input[autocomplete="current-password"]')!.maxLength,
+    ).toBe(128);
+  });
+  it('blocks passwords outside 8–12 characters before registration reaches the API', async () => {
+    const fixture = TestBed.createComponent(StaffAuth);
+    const auth = fixture.componentInstance;
+    auth.switchMode(true);
+    auth.email.set('staff.test@enerbuff.com');
+    for (const length of [7, 13]) {
+      auth.password.set('a'.repeat(length));
+      auth.confirmation.set(auth.password());
+      await auth.submit();
+      expect(auth.localError()).toContain('between 8 and 12');
+      http.expectNone('/dashboard/auth/register');
+    }
+  });
+  it('allows registration at both password length boundaries', async () => {
+    const fixture = TestBed.createComponent(StaffAuth);
+    const auth = fixture.componentInstance;
+    for (const length of [8, 12]) {
+      auth.switchMode(true);
+      auth.email.set('staff.test@enerbuff.com');
+      auth.password.set('a'.repeat(length));
+      auth.confirmation.set(auth.password());
+      auth.verificationToken.set('a'.repeat(64));
+      auth.verifiedEmail.set(auth.normalizedEmail());
+      auth.verifiedUntil.set(Date.now() + 300000);
+      const submitting = auth.submit();
+      const post = http.expectOne('/dashboard/auth/register');
+      expect(post.request.body.password.length).toBe(length);
+      post.flush({ staff }, { status: 201, statusText: 'Created' });
+      await submitting;
+      expect(auth.registering()).toBe(false);
+    }
   });
 });

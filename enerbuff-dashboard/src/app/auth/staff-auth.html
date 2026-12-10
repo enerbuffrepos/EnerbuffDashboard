@@ -1,0 +1,211 @@
+<main class="staff-auth">
+  <section class="auth-brand-panel">
+    <a class="brand" href="/"
+      ><span class="brand-mark"><img src="enerbuff-logo.png" alt="" /></span
+      ><span>Enerbuff<span class="brand-sub">OPERATIONS CONSOLE</span></span></a
+    >
+    <div>
+      <span class="overline">THE POWER OF A CONNECTED NETWORK</span>
+      <h1>Turn Power into perk</h1>
+      <p>
+        Your workspace for organizations, people, approvals, and the activity that connects them.
+      </p>
+      <span class="auth-leaf"><eb-icon name="leaf" /></span>
+    </div>
+    <small>Enerbuff staff workspace</small>
+  </section>
+  <section class="auth-form-panel">
+    <div class="auth-form-wrap">
+      <span class="overline">ENERBUFF OPERATIONS</span>
+      <h1>
+        {{
+          registering()
+            ? 'Create your staff account.'
+            : resetting()
+              ? 'Reset your password.'
+              : 'Welcome back.'
+        }}
+      </h1>
+      <p>
+        {{
+          registering()
+            ? 'Verify your organization email, then choose your password.'
+            : resetting()
+              ? 'Verify your registered company email to set a new password.'
+              : 'Sign in with your organization email and password.'
+        }}
+      </p>
+      <div class="auth-tabs">
+        <button
+          type="button"
+          [disabled]="store.authBusy()"
+          [class.active]="mode() === 'login'"
+          (click)="switchMode(false)"
+        >
+          Sign in</button
+        ><button
+          type="button"
+          [disabled]="store.authBusy()"
+          [class.active]="registering()"
+          (click)="switchMode(true)"
+        >
+          Register
+        </button>
+      </div>
+      @if (success()) {
+        <div class="auth-success" role="status">{{ success() }}</div>
+      }
+      <form (submit)="$event.preventDefault(); submit()">
+        @if (registering()) {
+          <label class="form-label"
+            >Organization email
+            <div class="organization-email">
+              <input
+                required
+                maxlength="242"
+                autocomplete="email"
+                aria-label="Organization email name"
+                placeholder="your.name"
+                [value]="emailName()"
+                (input)="setEmailName($any($event.target).value)"
+              /><span>&#64;enerbuff.com</span>
+            </div></label
+          >
+        } @else {
+          <label class="form-label"
+            >Organization email<input
+              required
+              type="email"
+              maxlength="254"
+              autocomplete="username"
+              placeholder="you@enerbuff.com"
+              [value]="email()"
+              (input)="setEmail($any($event.target).value)"
+          /></label>
+        }
+        @if (mode() !== 'login') {
+          <div class="email-otp-actions">
+            <button
+              class="button secondary"
+              type="button"
+              [disabled]="store.authBusy() || cooldown() > 0 || emailVerified()"
+              (click)="sendOtp()"
+            >
+              {{
+                cooldown() > 0
+                  ? 'Resend in ' + cooldown() + 's'
+                  : challengeId()
+                    ? 'Resend OTP'
+                    : 'Send email OTP'
+              }}
+            </button>
+            @if (emailVerified()) {
+              <span class="email-verified"><eb-icon name="check" />Email verified</span>
+            }
+          </div>
+          @if (challengeId() && !emailVerified()) {
+            <label class="form-label"
+              >Email OTP<input
+                required
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxlength="6"
+                placeholder="Enter six-digit code"
+                [value]="otp()"
+                (input)="otp.set($any($event.target).value)"
+              /><small>Use the latest code. It expires after 5 minutes.</small></label
+            >
+            <button
+              class="button secondary full"
+              type="button"
+              [disabled]="store.authBusy() || otp().length !== 6"
+              (click)="verifyOtp()"
+            >
+              Verify email OTP
+            </button>
+          }
+        }
+        <label class="form-label"
+          >{{ resetting() ? 'New password' : 'Password' }}
+          <div class="password-field">
+            <input
+              required
+              [disabled]="mode() !== 'login' && !emailVerified()"
+              [type]="showPassword() ? 'text' : 'password'"
+              [attr.minlength]="mode() === 'login' ? null : 8"
+              [attr.maxlength]="mode() === 'login' ? 128 : 12"
+              [attr.autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'"
+              placeholder="Enter your password"
+              [value]="password()"
+              (input)="password.set($any($event.target).value)"
+            /><button
+              type="button"
+              (click)="showPassword.set(!showPassword())"
+              [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+            >
+              {{ showPassword() ? 'Hide' : 'Show' }}
+            </button>
+          </div>
+          @if (mode() !== 'login') {
+            <small>Use 8–12 characters after verifying your email.</small>
+          }
+        </label>
+        @if (mode() !== 'login') {
+          <label class="form-label"
+            >Confirm password<input
+              required
+              [disabled]="!emailVerified()"
+              [type]="showPassword() ? 'text' : 'password'"
+              minlength="8"
+              maxlength="12"
+              autocomplete="new-password"
+              placeholder="Re-enter your password"
+              [value]="confirmation()"
+              (input)="confirmation.set($any($event.target).value)"
+          /></label>
+        }
+        @if (localError() || store.authError()) {
+          <p class="auth-error" role="alert">{{ localError() || store.authError() }}</p>
+        }
+        <button
+          class="button primary full"
+          type="submit"
+          [disabled]="store.authBusy() || (mode() !== 'login' && !emailVerified())"
+        >
+          {{
+            store.authBusy()
+              ? 'Please wait…'
+              : registering()
+                ? 'Create staff account'
+                : resetting()
+                  ? 'Reset password'
+                  : 'Sign in'
+          }}
+        </button>
+      </form>
+      @if (mode() === 'login') {
+        <button
+          class="text-button reset-password-link"
+          [disabled]="store.authBusy()"
+          (click)="changeMode('reset')"
+        >
+          Forgot or reset password?
+        </button>
+      }
+      @if (resetting()) {
+        <button
+          class="text-button reset-password-link"
+          [disabled]="store.authBusy()"
+          (click)="changeMode('login')"
+        >
+          Back to sign in
+        </button>
+      }
+      <p class="auth-footnote">
+        Dashboard accounts are separate from customer application accounts. Organization email
+        verification is required for registration and password reset.
+      </p>
+    </div>
+  </section>
+</main>

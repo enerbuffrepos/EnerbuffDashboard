@@ -1,21 +1,21 @@
-import {
-  Component,
-  DestroyRef,
-  ElementRef,
-  afterRenderEffect,
-  computed,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { StaffAuth } from './auth/staff-auth';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { DashboardStore } from './core/dashboard-store';
+import { OrganizationDetails } from './shared/components/organization-details/organization-details';
 import { Icon } from './shared/icon';
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, StaffAuth, DatePipe],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    Icon,
+    StaffAuth,
+    DatePipe,
+    OrganizationDetails,
+  ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -29,6 +29,7 @@ export class App {
   readonly nav = [
     { path: '/overview', label: 'Overview', icon: 'grid' },
     { path: '/organizations', label: 'Organizations', icon: 'building' },
+    { path: '/dr-dashboard', label: 'DR Dashboard', icon: 'activity' },
     { path: '/dr-events', label: 'DR Events', icon: 'bolt' },
     { path: '/users', label: 'Users', icon: 'users' },
     { path: '/approvals', label: 'Approvals', icon: 'shield' },
@@ -55,7 +56,6 @@ export class App {
           .slice(0, 4)
       : [],
   );
-  readonly orgDialog = viewChild<ElementRef<HTMLDialogElement>>('orgDialog');
   constructor() {
     void this.store.initialize();
     const refresh = () => {
@@ -68,10 +68,6 @@ export class App {
       clearInterval(timer);
       window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', refresh);
-    });
-    afterRenderEffect(() => {
-      const dialog = this.orgDialog()?.nativeElement;
-      if (dialog && !dialog.open) dialog.showModal();
     });
   }
   orgResult(id: string) {

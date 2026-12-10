@@ -1,0 +1,261 @@
+<div class="page-heading">
+  <div>
+    <div class="eyebrow"><span class="eyebrow-line"></span>DEMAND RESPONSE</div>
+    <h1>Event Dashboard<span class="gold-text">.</span></h1>
+    <p>Every event. Every response. A clearer view of participation.</p>
+  </div>
+  <div class="heading-actions">
+    <label class="select-button"
+      ><eb-icon name="calendar" /><select
+        aria-label="DR dashboard date range"
+        [value]="period()"
+        (change)="setPeriod($any($event.target).value)"
+      >
+        <option value="all">All time</option>
+        <option value="7">Last 7 days</option>
+        <option value="30">Last 30 days</option>
+        <option value="90">Last 90 days</option>
+      </select></label
+    >
+    <button
+      class="button secondary"
+      [disabled]="events() === null || loading() || !!error()"
+      (click)="export()"
+    >
+      <eb-icon name="download" />Export events
+    </button>
+    <a class="button primary" routerLink="/dr-events"><eb-icon name="plus" />Create event</a>
+  </div>
+</div>
+<div class="dr-context">
+  <span
+    >Filtered by event creation date, in IST. Response counts are organization invitations across
+    those events.</span
+  >
+  <button class="text-button" [disabled]="loading()" (click)="refresh()">
+    <eb-icon name="refresh" />{{ loading() ? 'Refreshing…' : 'Refresh DR data' }}
+  </button>
+</div>
+@if (error()) {
+  <div class="backend-error" role="alert">
+    {{ error() }}
+    {{
+      events() !== null ? 'Showing the last complete event snapshot.' : 'DR totals are unavailable.'
+    }}
+  </div>
+}
+@if (events() === null) {
+  <section class="panel dr-loading" role="status">
+    {{
+      loading()
+        ? 'Loading DR events and organization responses…'
+        : 'Refresh to load the DR dashboard.'
+    }}
+  </section>
+} @else {
+  <section class="metric-grid dr-metrics" aria-label="DR summary">
+    <article class="metric-card">
+      <div class="metric-top">
+        <span class="metric-icon blue"><eb-icon name="bolt" /></span
+        ><span class="dr-card-caption">EVENTS</span>
+      </div>
+      <span class="metric-label">Total events</span>
+      <div class="metric-number">{{ summary().events | number }}</div>
+      <div class="metric-bottom">
+        {{ summary().targeted | number }} organization invitations sent
+      </div>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top">
+        <span class="metric-icon teal"><eb-icon name="check" /></span
+        ><span class="dr-card-caption">RESPONSES</span>
+      </div>
+      <span class="metric-label">Accepted</span>
+      <div class="metric-number">{{ summary().accepted | number }}</div>
+      <div class="metric-bottom">{{ summary().modified | number }} with a modified commitment</div>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top">
+        <span class="metric-icon dr-rose"><eb-icon name="close" /></span
+        ><span class="dr-card-caption">RESPONSES</span>
+      </div>
+      <span class="metric-label">Declined</span>
+      <div class="metric-number">{{ summary().declined | number }}</div>
+      <div class="metric-bottom">Organizations that declined an invitation</div>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top">
+        <span class="metric-icon gold"><eb-icon name="clock" /></span
+        ><span class="dr-card-caption">RESPONSES</span>
+      </div>
+      <span class="metric-label">Pending response</span>
+      <div class="metric-number">{{ summary().pending | number }}</div>
+      <div class="metric-bottom">Invitations awaiting an organization response</div>
+    </article>
+  </section>
+  @if (!filtered().length) {
+    <section class="panel dr-empty">
+      <span class="metric-icon gold"><eb-icon name="bolt" /></span>
+      <h2>
+        {{ events()!.length ? 'No events in this period.' : 'Your first DR event starts here.' }}
+      </h2>
+      <p>
+        {{
+          events()!.length
+            ? 'Choose another date range to explore your events.'
+            : 'Create an event to start tracking invitations, responses and commitments.'
+        }}
+      </p>
+      <a class="button secondary" routerLink="/dr-events">Go to DR Events</a>
+    </section>
+  } @else {
+    <div class="dr-insights">
+      <section class="panel" aria-labelledby="responses-title">
+        <div class="panel-heading">
+          <div>
+            <h2 id="responses-title">Organization participation</h2>
+            <p>Current responses to event invitations</p>
+          </div>
+          <eb-icon name="users" />
+        </div>
+        <div class="dr-response-stats">
+          <div>
+            <strong>{{ summary().responseRate | number: '1.0-1' }}<small>%</small></strong
+            ><span>Response rate</span>
+          </div>
+          <div>
+            <strong>{{ summary().acceptanceRate | number: '1.0-1' }}<small>%</small></strong
+            ><span>Acceptance among responses</span>
+          </div>
+        </div>
+        <div class="dr-response-list">
+          @for (response of responses(); track response.label) {
+            <div class="dr-response-row">
+              <div>
+                <span>{{ response.label }}</span
+                ><strong
+                  >{{ response.count | number }}
+                  <small>{{ response.percent | number: '1.0-1' }}%</small></strong
+                >
+              </div>
+              <div class="dr-progress" aria-hidden="true">
+                <span [class]="response.color" [style.width.%]="response.percent"></span>
+              </div>
+            </div>
+          }
+        </div>
+        <p class="dr-footnote">
+          Modified commitments are included in Accepted. Repeat participation in different events is
+          counted separately.
+        </p>
+        @if (summary().removed) {
+          <p class="dr-removed">
+            {{ summary().removed }} removed invitations have no available response details and are
+            excluded from response rates.
+          </p>
+        }
+      </section>
+      <section class="panel" aria-labelledby="trend-title">
+        <div class="panel-heading">
+          <div>
+            <h2 id="trend-title">Event activity</h2>
+            <p>Events created over the last seven IST days</p>
+          </div>
+          <span class="dr-card-caption">LAST 7 DAYS</span>
+        </div>
+        <div class="dr-chart" role="list" aria-label="Events created per day">
+          @for (day of trend(); track day.day) {
+            <div
+              class="dr-chart-column"
+              role="listitem"
+              [attr.aria-label]="day.day + ': ' + day.count + ' events'"
+            >
+              <strong>{{ day.count }}</strong>
+              <div class="dr-chart-track">
+                <span [style.height.%]="(day.count / trendMaximum()) * 100"></span>
+              </div>
+              <small>{{ day.day + 'T00:00:00+05:30' | date: 'dd MMM' : '+0530' }}</small>
+            </div>
+          }
+        </div>
+        <div class="dr-lifecycle">
+          <div>
+            <strong>{{ summary().upcoming }}</strong
+            ><span>Upcoming</span>
+          </div>
+          <div>
+            <strong>{{ summary().active }}</strong
+            ><span>Active now</span>
+          </div>
+          <div>
+            <strong>{{ summary().completed }}</strong
+            ><span>Completed</span>
+          </div>
+        </div>
+      </section>
+    </div>
+    <section class="panel dr-recent" aria-labelledby="recent-title">
+      <div class="panel-heading">
+        <div>
+          <h2 id="recent-title">Recent events</h2>
+          <p>Latest {{ recent().length }} events in the selected period</p>
+        </div>
+        <a class="button secondary" routerLink="/dr-events" [queryParams]="{ view: 'history' }"
+          >View event history</a
+        >
+      </div>
+      <div class="table-scroll">
+        <table class="directory-table">
+          <thead>
+            <tr>
+              <th>EVENT / SCHEDULE (IST)</th>
+              <th>STATUS</th>
+              <th>TARGETED</th>
+              <th>ACCEPTED</th>
+              <th>DECLINED</th>
+              <th>PENDING</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (event of recent(); track event.id) {
+              <tr>
+                <td>
+                  <strong class="dr-event-title">{{ event.title }}</strong
+                  ><small class="dr-event-date">{{
+                    event.startsAt | date: 'dd MMM yyyy, hh:mm a' : '+0530'
+                  }}</small>
+                </td>
+                <td>
+                  <span
+                    class="status-pill"
+                    [class.approved]="eventStatus(event) === 'Active'"
+                    [class.pending]="eventStatus(event) === 'Upcoming'"
+                    >{{ eventStatus(event) }}</span
+                  >
+                </td>
+                <td>{{ event.targetCount }}</td>
+                <td class="dr-accepted-text">{{ event.acceptedCount }}</td>
+                <td>{{ event.declinedCount }}</td>
+                <td>{{ event.pendingCount }}</td>
+                <td>
+                  <a
+                    class="text-button"
+                    routerLink="/dr-events"
+                    [queryParams]="{ view: 'history', event: event.id }"
+                    [attr.aria-label]="'View responses for ' + event.title"
+                    >View responses</a
+                  >
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+  <p class="dr-updated" role="status">
+    DR data updated {{ updatedAt() | date: 'dd MMM yyyy, hh:mm:ss a' : '+0530' }} IST. Event
+    completion is based on schedule; it does not confirm actual energy reduction.
+  </p>
+}

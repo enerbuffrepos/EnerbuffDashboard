@@ -1,0 +1,74 @@
+@if (store.selectedOrganization(); as org) {
+  <dialog
+    #orgDialog
+    class="detail-dialog native-org-dialog"
+    aria-labelledby="org-title"
+    (cancel)="store.selectedOrganization.set(null)"
+    (close)="store.selectedOrganization.set(null)"
+  >
+    <button
+      class="dialog-close icon-button"
+      aria-label="Close organization details"
+      (click)="store.selectedOrganization.set(null)"
+    >
+      <eb-icon name="close" /></button
+    ><span [class]="'avatar large ' + org.color">{{ org.initials }}</span
+    ><span class="overline">ORGANIZATION PROFILE</span>
+    <h2 id="org-title">{{ org.name }}</h2>
+    <p>{{ org.city }} · {{ org.industry }}</p>
+    <div class="detail-grid">
+      <div>
+        <small>Consumer number</small><strong>{{ org.consumer }}</strong>
+      </div>
+      <div>
+        <small>Organization email</small
+        ><strong style="overflow-wrap: anywhere">{{ org.email || 'Not provided' }}</strong>
+      </div>
+      <div>
+        <small>Approval status</small
+        ><span [class]="'status-pill ' + org.status.toLowerCase()">{{ org.status }}</span>
+      </div>
+      <div>
+        <small>Flexible capacity</small><strong>{{ org.capacity }} kW</strong>
+      </div>
+      <div>
+        <small>Setup completed</small><strong>{{ org.setup }}%</strong>
+      </div>
+    </div>
+    <label class="form-label"
+      >Smart meter data
+      <select
+        aria-label="Organization smart meter status"
+        [value]="org.smartMeterConnected ? 'connected' : 'not-connected'"
+        [disabled]="store.mutating()"
+        (change)="
+          store.updateSmartMeter(org, $any($event.target).value === 'connected');
+          $any($event.target).value = org.smartMeterConnected ? 'connected' : 'not-connected'
+        "
+      >
+        <option value="not-connected">Not connected</option>
+        <option value="connected">Connected</option>
+      </select>
+    </label>
+    <p>Users can continue past step 1 only when smart meter data is Connected.</p>
+    <h3>
+      Members <span class="mini-count">{{ store.members(org.id).length }}</span>
+    </h3>
+    <div class="detail-members">
+      @for (user of store.members(org.id); track user.id) {
+        <div>
+          <span class="avatar small">{{ user.initials }}</span
+          ><span
+            ><strong>{{ user.name }}</strong
+            ><small>{{ user.role }}</small></span
+          ><span [class]="'status-pill ' + user.status.toLowerCase()">{{ user.status }}</span>
+        </div>
+      } @empty {
+        <p>No organization members.</p>
+      }
+    </div>
+    <button class="button secondary full" (click)="store.selectedOrganization.set(null)">
+      Close profile
+    </button>
+  </dialog>
+}

@@ -213,6 +213,35 @@
       }
     </div>
   </div>
+  @if (view === 'users') {
+    <div class="user-registration-toolbar">
+      <p>Find new users by their first recorded registration.</p>
+      <div class="user-registration-controls">
+        <label class="select-button"
+          ><eb-icon name="calendar" /><select
+            aria-label="Filter users by registration date"
+            [value]="joinedPeriod()"
+            (change)="setJoinedPeriod($any($event.target).value)"
+          >
+            <option value="all">All users</option>
+            <option value="today">Joined today</option>
+            <option value="7">Last 7 days</option>
+            <option value="30">Last 30 days</option>
+          </select></label
+        >
+        <label class="select-button"
+          ><select
+            aria-label="Sort users by registration date"
+            [value]="joinedOrder()"
+            (change)="setJoinedOrder($any($event.target).value)"
+          >
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+          </select></label
+        >
+      </div>
+    </div>
+  }
   @switch (view) {
     @case ('organizations') {
       <div class="table-scroll">
@@ -277,12 +306,13 @@
     }
     @case ('users') {
       <div class="table-scroll">
-        <table class="directory-table">
+        <table class="directory-table users-table">
           <thead>
             <tr>
               <th>USER</th>
               <th>ORGANIZATION</th>
               <th>ROLE</th>
+              <th>JOINED ON · IST</th>
               <th>LAST LOGIN · IST</th>
               <th>STATUS</th>
             </tr>
@@ -294,7 +324,15 @@
                   <span class="person-cell"
                     ><span class="avatar">{{ user.initials }}</span
                     ><span
-                      ><strong>{{ user.name }}</strong
+                      ><span class="user-name"
+                        ><strong>{{ user.name }}</strong>
+                        @if (isNewUser(user)) {
+                          <span
+                            class="new-user-badge"
+                            title="First registered within the last 7 IST calendar days"
+                            >NEW</span
+                          >
+                        }</span
                       ><small>{{ user.phone }}</small></span
                     ></span
                   >
@@ -312,6 +350,14 @@
                 <td>
                   <span class="role-label">{{ user.role }}</span>
                 </td>
+                <td class="user-joined-date">
+                  @if (registeredAt(user) !== null) {
+                    <span>{{ registeredAt(user) | date: 'dd MMM yyyy' : '+0530' }}</span>
+                    <small>{{ registeredAt(user) | date: 'hh:mm a' : '+0530' }}</small>
+                  } @else {
+                    <span class="muted">Not recorded</span>
+                  }
+                </td>
                 <td class="muted">{{ user.lastLogin }}</td>
                 <td>
                   <span [class]="'status-pill ' + user.status.toLowerCase()">{{
@@ -325,7 +371,9 @@
       </div>
       <p class="inline-note">
         <eb-icon name="info" />Each row is an organization membership; a person may appear in
-        multiple organizations. Last login is not online status.
+        multiple organizations. Joined on is the earliest recorded membership for that person, not
+        their latest organization join date. NEW means registered within the last 7 IST calendar
+        days, including today. Last login is not online status.
       </p>
     }
     @case ('approvals') {
@@ -511,8 +559,7 @@
   </div>
 </section>
 <div class="directory-hint">
-  <eb-icon name="leaf" /><span
-    >Small actions. Stronger connections. A more flexible energy network.</span
+  <eb-icon name="leaf" /><span>Turn Power into perk</span
   ><a routerLink="/overview">Back to overview <eb-icon name="arrow" /></a>
 </div>
 <dialog

@@ -1,8 +1,8 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { DashboardStore } from '../core/dashboard-store';
-import { Icon } from '../shared/icon';
+import { DashboardStore } from '../../core/dashboard-store';
+import { Icon } from '../../shared/icon';
 @Component({
   selector: 'eb-overview',
   imports: [Icon, RouterLink, DatePipe],

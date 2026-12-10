@@ -9,7 +9,6 @@ const paths: Record<string, string> = {
   support: 'M3 14v-3a9 9 0 0 1 18 0v3 M3 11h3v7H3z M18 11h3v7h-3z M18 18a4 4 0 0 1-4 4h-3',
   arrow: 'M7 17 17 7 M7 7h10v10',
   chevron: 'm9 5 7 7-7 7',
-  down: 'm6 9 6 6 6-6',
   search: 'M21 21l-5-5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
   bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9 M10 21h4',
   calendar: 'M4 5h16v16H4z M16 3v4 M8 3v4 M4 11h16',
@@ -28,7 +27,6 @@ const paths: Record<string, string> = {
   info: 'M12 11v6 M12 7h.01 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
   login: 'M15 3h6v18h-6 M3 12h14 m-5-5 5 5-5 5',
   leaf: 'M20 4C7 2 1 10 6 17c8 7 16-1 14-13z M5 21 16 10',
-  more: 'M5 12h.01 M12 12h.01 M19 12h.01',
 };
 @Component({
   selector: 'eb-icon',

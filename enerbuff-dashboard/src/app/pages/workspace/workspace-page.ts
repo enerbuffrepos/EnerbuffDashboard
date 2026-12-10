@@ -1,13 +1,23 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, formatDate } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Approval, DashboardStore, Ticket } from '../core/dashboard-store';
-import { Icon } from '../shared/icon';
+import { DashboardStore } from '../../core/dashboard-store';
+import type { Approval, Ticket, User } from '../../core/models/dashboard.models';
+import { Icon } from '../../shared/icon';
+import {
+  JoinedOrder,
+  JoinedPeriod,
+  compareRegistrations,
+  firstRegistrations,
+  joinedWithinDays,
+} from './user-registration';
+const PAGE_SIZE = 6;
 @Component({
   selector: 'eb-workspace-page',
   imports: [Icon, DatePipe, RouterLink],
   templateUrl: './workspace-page.html',
+  styleUrl: './workspace-page.scss',
 })
 export class WorkspacePage {
   readonly store = inject(DashboardStore);
@@ -28,8 +38,16 @@ export class WorkspacePage {
     support: 'Follow up on support requests and keep your organizations moving.',
   };
   readonly query = signal('');
+  private readonly searchQuery = computed(() => this.query().trim().toLowerCase());
   readonly status = signal(this.view === 'approvals' ? 'Pending' : 'All');
   readonly role = signal('All');
+  readonly joinedPeriod = signal<JoinedPeriod>('all');
+  readonly joinedOrder = signal<JoinedOrder>('newest');
+  readonly registrationDates = computed(() => firstRegistrations(this.store.users()));
+  readonly registrationNow = computed(() => {
+    const timestamp = Date.parse(this.store.generatedAt() ?? '');
+    return Number.isFinite(timestamp) ? timestamp : Date.now();
+  });
   readonly page = signal(1);
   readonly reviewRequest = signal<Approval | null>(null);
   readonly decision = signal<'Approved' | 'Rejected'>('Approved');
@@ -55,8 +73,15 @@ export class WorkspacePage {
             u.name + ' ' + u.phone + ' ' + this.store.organization(u.organizationId).name,
           ) &&
           (this.status() === 'All' || u.status === this.status()) &&
-          (this.role() === 'All' || u.role === this.role()),
-      ),
+          (this.role() === 'All' || u.role === this.role()) &&
+          (this.joinedPeriod() === 'all' ||
+            joinedWithinDays(
+              this.registeredAt(u),
+              this.joinedPeriod() === 'today' ? 1 : Number(this.joinedPeriod()),
+              this.registrationNow(),
+            )),
+      )
+      .sort((a, b) => compareRegistrations(a, b, this.registrationDates(), this.joinedOrder())),
   );
   readonly filteredApprovals = computed(() =>
     this.store
@@ -98,25 +123,15 @@ export class WorkspacePage {
             ? this.filteredActivities().length
             : this.filteredTickets().length,
   );
-  readonly pages = computed(() => Math.max(1, Math.ceil(this.total() / 6)));
+  readonly pages = computed(() => Math.max(1, Math.ceil(this.total() / PAGE_SIZE)));
   readonly currentPage = computed(() => Math.min(this.page(), this.pages()));
-  readonly start = computed(() => (this.total() ? (this.currentPage() - 1) * 6 + 1 : 0));
-  readonly end = computed(() => Math.min(this.currentPage() * 6, this.total()));
-  readonly organizationRows = computed(() =>
-    this.filteredOrganizations().slice((this.currentPage() - 1) * 6, this.currentPage() * 6),
-  );
-  readonly userRows = computed(() =>
-    this.filteredUsers().slice((this.currentPage() - 1) * 6, this.currentPage() * 6),
-  );
-  readonly approvalRows = computed(() =>
-    this.filteredApprovals().slice((this.currentPage() - 1) * 6, this.currentPage() * 6),
-  );
-  readonly activityRows = computed(() =>
-    this.filteredActivities().slice((this.currentPage() - 1) * 6, this.currentPage() * 6),
-  );
-  readonly ticketRows = computed(() =>
-    this.filteredTickets().slice((this.currentPage() - 1) * 6, this.currentPage() * 6),
-  );
+  readonly start = computed(() => (this.total() ? (this.currentPage() - 1) * PAGE_SIZE + 1 : 0));
+  readonly end = computed(() => Math.min(this.currentPage() * PAGE_SIZE, this.total()));
+  readonly organizationRows = computed(() => this.paginate(this.filteredOrganizations()));
+  readonly userRows = computed(() => this.paginate(this.filteredUsers()));
+  readonly approvalRows = computed(() => this.paginate(this.filteredApprovals()));
+  readonly activityRows = computed(() => this.paginate(this.filteredActivities()));
+  readonly ticketRows = computed(() => this.paginate(this.filteredTickets()));
   readonly approvedUsers = computed(
     () => this.store.users().filter((u) => u.status === 'Approved').length,
   );
@@ -133,7 +148,10 @@ export class WorkspacePage {
     });
   }
   matches(value: string) {
-    return value.toLowerCase().includes(this.query().trim().toLowerCase());
+    return value.toLowerCase().includes(this.searchQuery());
+  }
+  private paginate<T>(rows: readonly T[]): T[] {
+    return rows.slice((this.currentPage() - 1) * PAGE_SIZE, this.currentPage() * PAGE_SIZE);
   }
   setSearch(value: string) {
     this.query.set(value);
@@ -147,10 +165,34 @@ export class WorkspacePage {
     this.role.set(value);
     this.page.set(1);
   }
+  registeredAt(user: User): number | null {
+    return this.registrationDates().get(user.userId) ?? null;
+  }
+  isNewUser(user: User): boolean {
+    return joinedWithinDays(this.registeredAt(user), 7, this.registrationNow());
+  }
+  setJoinedPeriod(value: string) {
+    if (!['all', 'today', '7', '30'].includes(value)) return;
+    this.joinedPeriod.set(value as JoinedPeriod);
+    this.page.set(1);
+  }
+  setJoinedOrder(value: string) {
+    if (value !== 'newest' && value !== 'oldest') return;
+    this.joinedOrder.set(value);
+    this.page.set(1);
+  }
+  private joinedDateText(user: User) {
+    const timestamp = this.registeredAt(user);
+    return timestamp === null
+      ? 'Not recorded'
+      : formatDate(timestamp, 'dd MMM yyyy, hh:mm a', 'en-US', '+0530');
+  }
   reset() {
     this.query.set('');
     this.status.set('All');
     this.role.set('All');
+    this.joinedPeriod.set('all');
+    this.joinedOrder.set('newest');
     this.page.set(1);
   }
   openReview(request: Approval, dialog: HTMLDialogElement) {
@@ -214,13 +256,24 @@ export class WorkspacePage {
       ];
     if (this.view === 'users')
       rows = [
-        ['Name', 'Email', 'Organization', 'Role', 'Status', 'Last login'],
+        [
+          'Name',
+          'Phone',
+          'Organization',
+          'Role',
+          'Status',
+          'Joined on (IST)',
+          'New user (last 7 IST days)',
+          'Last login (IST)',
+        ],
         ...this.filteredUsers().map((u) => [
           u.name,
           u.phone,
           this.store.organization(u.organizationId).name,
           u.role,
           u.status,
+          this.joinedDateText(u),
+          this.isNewUser(u) ? 'Yes' : 'No',
           u.lastLogin,
         ]),
       ];

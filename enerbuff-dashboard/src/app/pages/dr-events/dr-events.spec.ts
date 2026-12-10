@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { DashboardStore, Organization, DrEventHistory } from '../core/dashboard-store';
+import { DashboardStore } from '../../core/dashboard-store';
+import type { Organization, DrEventHistory } from '../../core/models/dashboard.models';
 import { DrEvents } from './dr-events';
 
 describe('DR Events', () => {
